@@ -1,0 +1,75 @@
+# gpt-oss-120b on 4x NVIDIA L40S (tensor parallel 4, one replica uses a whole 4x L40S node).
+# NOT a Red Hat validated configuration (the model is validated on 1x H200 only). To test.
+#
+# Sizing: the MXFP4 weights (about 61 GiB) do not fit one L40S. On Ada, vLLM 0.24 runs the
+# MXFP4 MoE layers with Marlin kernels, which pad weights by roughly 14 %. At TP 2 only about
+# 3 GiB per GPU would remain for KV cache, so TP 4 is the practical minimum for 128k context.
+# Attention: gpt-oss needs attention sinks; on Ada vLLM uses the Triton attention backend.
+# The GPUs are connected over PCIe; vLLM uses NCCL for all-reduce with more than two PCIe GPUs.
+apiVersion: serving.kserve.io/v1alpha1
+kind: LLMInferenceService
+metadata:
+  name: gpt-oss-120b-l40s
+spec:
+  model:
+    name: gpt-oss-120b-l40s
+    uri: oci://registry.redhat.io/rhai/modelcar-gpt-oss-120b-essential@sha256:1883d22bf85c5fffbed17dbbf4d3e2f04a4c81704465aa3071cacde26529fd2a
+  replicas: 1
+  parallelism:
+    tensor: 4
+  router:
+    route: {}
+    gateway:
+      refs:
+        - name: maas-default-gateway
+          namespace: openshift-ingress
+    scheduler: {}
+  template:
+    nodeSelector:
+      nvidia.com/gpu.product: NVIDIA-L40S
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    containers:
+      - name: main
+        args:
+          # About 20 GiB KV cache per GPU at TP 4: roughly 18 full-length 128k sequences.
+          - --max-model-len=131072
+          - --gpu-memory-utilization=0.90
+          # Starting points; tune with GuideLLM.
+          - --max-num-seqs=64
+          - --max-num-batched-tokens=4096
+          - --enable-prefix-caching
+          - --enable-auto-tool-choice
+          - --tool-call-parser=openai
+          - --reasoning-parser=openai_gptoss
+        resources:
+          requests:
+            cpu: "16"
+            memory: 128Gi
+            nvidia.com/gpu: "4"
+          limits:
+            cpu: "32"
+            memory: 192Gi
+            nvidia.com/gpu: "4"
+        startupProbe:
+          failureThreshold: 180
+          periodSeconds: 10
+    volumes:
+      - name: dshm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 16Gi
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gpt-oss-120b-l40s
+  annotations:
+    openshift.io/display-name: gpt-oss-120b (L40S)
+    openshift.io/description: gpt-oss-120b (MoE, MXFP4) on L40S, tool calling and reasoning, 128k context
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: gpt-oss-120b-l40s

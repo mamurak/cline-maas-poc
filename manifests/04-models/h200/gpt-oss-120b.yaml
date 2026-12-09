@@ -1,0 +1,71 @@
+# gpt-oss-120b (MoE weights in MXFP4), on 1x NVIDIA H200.
+# Red Hat validated configuration (Red Hat AI validated models).
+#
+# The preset kserve-config-llm-template already sets the model path, --served-model-name,
+# --port 8000, TLS and --tensor-parallel-size. The args below are appended to that command.
+# Do not override `command`.
+apiVersion: serving.kserve.io/v1alpha1
+kind: LLMInferenceService
+metadata:
+  name: gpt-oss-120b
+spec:
+  model:
+    name: gpt-oss-120b
+    # linux/amd64 manifest by digest (tag 3.0). gpt-oss images carry separate weight layers
+    # per architecture: always reference the amd64 digest.
+    uri: oci://registry.redhat.io/rhai/modelcar-gpt-oss-120b-essential@sha256:1883d22bf85c5fffbed17dbbf4d3e2f04a4c81704465aa3071cacde26529fd2a
+  replicas: 1
+  router:
+    route: {}
+    gateway:
+      refs:
+        - name: maas-default-gateway
+          namespace: openshift-ingress
+    scheduler: {}
+  template:
+    nodeSelector:
+      # Check the value with: oc get nodes -L nvidia.com/gpu.product
+      nvidia.com/gpu.product: NVIDIA-H200
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    containers:
+      - name: main
+        args:
+          # Model maximum.
+          - --max-model-len=131072
+          - --gpu-memory-utilization=0.90
+          # Starting points for an agentic workload; tune with GuideLLM.
+          - --max-num-seqs=256
+          - --max-num-batched-tokens=8192
+          - --enable-prefix-caching
+          # Tool calling (harmony format). The reasoning parser is selected automatically for
+          # gpt-oss; it is set explicitly for clarity.
+          - --enable-auto-tool-choice
+          - --tool-call-parser=openai
+          - --reasoning-parser=openai_gptoss
+        resources:
+          requests:
+            cpu: "8"
+            memory: 96Gi
+            nvidia.com/gpu: "1"
+          limits:
+            cpu: "16"
+            memory: 128Gi
+            nvidia.com/gpu: "1"
+        startupProbe:
+          failureThreshold: 180
+          periodSeconds: 10
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gpt-oss-120b
+  annotations:
+    openshift.io/display-name: gpt-oss-120b
+    openshift.io/description: gpt-oss-120b (MoE, MXFP4), tool calling and reasoning, 128k context
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: gpt-oss-120b

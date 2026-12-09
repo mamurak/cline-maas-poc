@@ -1,0 +1,85 @@
+# Gemma 4 31B instruct, FP8-dynamic, on 2x NVIDIA L40S per replica (tensor parallel 2).
+# NOT a Red Hat validated configuration (L40S is not listed for this model). To test.
+#
+# Why FP8-dynamic on L40S: vLLM 0.24 runs per-channel FP8 (FP8-dynamic) with native CUTLASS
+# kernels on Ada (SM 8.9). Block FP8 (FP8-block) has no CUTLASS kernel below SM 9.0 and
+# falls back to Triton.
+# Attention: Gemma 4 uses mixed head sizes, so vLLM selects the Triton attention backend on
+# Ada. Decode speed on L40S is to test.
+#
+# Two replicas use all four GPUs of a 4x L40S node. They are the targets for the llm-d
+# scaling test and the GuideLLM comparison (stage 07).
+apiVersion: serving.kserve.io/v1alpha1
+kind: LLMInferenceService
+metadata:
+  name: gemma-4-31b-l40s
+spec:
+  model:
+    name: gemma-4-31b-l40s
+    # linux/amd64 manifest by digest (tag 3.0).
+    uri: oci://registry.redhat.io/rhai/modelcar-redhatai-gemma-4-31b-it-fp8-dynamic@sha256:8ad036577962b94ddaa7318d2784f0974519e45f2130403ef4559e372f5ba676
+  replicas: 2
+  parallelism:
+    # Renders --tensor-parallel-size. GPUs are requested separately under resources.
+    tensor: 2
+  router:
+    route: {}
+    gateway:
+      refs:
+        - name: maas-default-gateway
+          namespace: openshift-ingress
+    scheduler: {}
+  template:
+    nodeSelector:
+      nvidia.com/gpu.product: NVIDIA-L40S
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    containers:
+      - name: main
+        args:
+          # About 22 GiB KV cache per GPU at TP 2: roughly 7 full-length 64k sequences
+          # with BF16 KV cache. 131072 needs --kv-cache-dtype=fp8 (accuracy to test).
+          - --max-model-len=65536
+          - --gpu-memory-utilization=0.90
+          # Starting points; tune with GuideLLM.
+          - --max-num-seqs=32
+          - --max-num-batched-tokens=4096
+          - --enable-prefix-caching
+          - --language-model-only
+          - --enable-auto-tool-choice
+          - --tool-call-parser=gemma4
+          - --reasoning-parser=gemma4
+          - "--default-chat-template-kwargs='{\"enable_thinking\":true}'"
+        resources:
+          requests:
+            cpu: "8"
+            memory: 64Gi
+            nvidia.com/gpu: "2"
+          limits:
+            cpu: "16"
+            memory: 96Gi
+            nvidia.com/gpu: "2"
+        startupProbe:
+          failureThreshold: 180
+          periodSeconds: 10
+    volumes:
+      # Shared memory for tensor-parallel workers (the preset sets 1Gi). Memory-backed:
+      # counts against the pod memory limit.
+      - name: dshm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 8Gi
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gemma-4-31b-l40s
+  annotations:
+    openshift.io/display-name: Gemma 4 31B (L40S)
+    openshift.io/description: Gemma 4 31B instruct (FP8-dynamic) on L40S, tool calling and reasoning, 64k context
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: gemma-4-31b-l40s

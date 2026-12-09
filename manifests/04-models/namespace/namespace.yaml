@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: maas-models
+  labels:
+    # Show the project in the OpenShift AI dashboard.
+    opendatahub.io/dashboard: "true"
+    # Allows HTTPRoutes from this namespace to attach to the MaaS gateway.
+    # Must match the allowedRoutes namespace selector of the MaaS Gateway (stage 03).
+    gateway-access: "true"

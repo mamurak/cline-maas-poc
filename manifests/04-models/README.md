@@ -1,0 +1,82 @@
+# Stage 04: model deployments
+
+`LLMInferenceService` resources (KServe with llm-d, vLLM runtime) for two models, each with a
+`MaaSModelRef` that registers it with Models as a Service.
+
+| Directory | Model | Accelerator | Replicas x GPUs | Context | Status |
+|---|---|---|---|---|---|
+| `h200/` | Gemma 4 31B FP8-block (`gemma-4-31b`) | H200 | 1 x 1 | 131072 | Red Hat validated configuration |
+| `h200/` | gpt-oss-120b (`gpt-oss-120b`) | H200 | 1 x 1 | 131072 | Red Hat validated configuration |
+| `l40s/gemma-4-31b/` | Gemma 4 31B FP8-dynamic (`gemma-4-31b-l40s`) | L40S | 2 x 2 (TP 2) | 65536 | Not validated, to test |
+| `l40s/gpt-oss-120b/` | gpt-oss-120b (`gpt-oss-120b-l40s`) | L40S | 1 x 4 (TP 4) | 131072 | Not validated, to test |
+
+The name in brackets is the model name clients send. Each L40S directory needs four L40S GPUs,
+so on a single 4x L40S node deploy one of them at a time.
+
+Versions: OpenShift AI 3.5.2 with the vLLM image referenced by the operator (Red Hat AI
+Inference 3.5, vLLM 0.24.0). The manifests do not set `image`, so the operator's mirrored
+image is used.
+
+## Prerequisites
+
+- Stage 03 is complete: Connectivity Link and the `maas-default-gateway` Gateway in
+  `openshift-ingress`. Without the Kuadrant `AuthPolicy` CRD, the OpenShift AI controller does
+  not keep the model's HTTPRoute.
+- The Gateway's `allowedRoutes` selects namespaces labelled `gateway-access: "true"` (set in
+  `namespace/namespace.yaml`).
+- The ModelCar images are mirrored and pullable with the cluster's global pull secret.
+- GPU nodes carry the `nvidia.com/gpu.product` label used in `nodeSelector` (check with
+  `oc get nodes -L nvidia.com/gpu.product`) and the `nvidia.com/gpu:NoSchedule` taint, which
+  the manifests tolerate.
+- Each GPU node has enough disk for the ModelCar images (33 GB for Gemma, 65 GB for gpt-oss).
+
+## How the vLLM arguments are built
+
+The OpenShift AI preset `kserve-config-llm-template` starts vLLM with the model path, the served
+model names, port 8000, TLS and `--tensor-parallel-size` (from `spec.parallelism.tensor`).
+The `args` of the `main` container are appended to that command line.
+
+- Do not override `command`: that drops the TLS, port and model name wiring.
+- The preset runs the command line through `eval`. Wrap JSON values in single quotes inside
+  the argument, for example `--default-chat-template-kwargs='{"enable_thinking":true}'`.
+- `spec.parallelism.tensor` does not request GPUs. Set `nvidia.com/gpu` in `resources`.
+
+## Apply and check
+
+```bash
+# Review first
+oc kustomize manifests/04-models/h200
+
+# Apply (platform owners)
+oc apply -k manifests/04-models/h200
+
+# Read-only checks
+oc get llminferenceservice,maasmodelref -n maas-models
+oc get pods -n maas-models -o wide
+oc logs -n maas-models <pod> -c main | grep -iE 'vllm version|backend|max_model_len|KV cache'
+```
+
+The `MaaSModelRef` becomes `Ready` only after a MaaS authorization policy and a subscription
+reference the model (stage 05).
+
+## To test
+
+| # | Test | Applies to | Expected result |
+|---|---|---|---|
+| 1 | vLLM version and selected kernels in the startup log | all | vLLM 0.24.0; attention and MoE backends as noted in each manifest |
+| 2 | Streamed chat completion with `stream_options.include_usage` | all | final chunk contains `usage` |
+| 3 | Streamed tool calls with integer and boolean arguments | Gemma 4 | arguments keep their JSON types (an open upstream vLLM issue reports values returned as strings) |
+| 4 | Tool calling with prompts above 30,000 tokens | gpt-oss-120b | valid tool calls, no parser error |
+| 5 | Multi-step tool use with thinking on and off | both models | reasoning is returned in the `reasoning` field; tool loops complete |
+| 6 | Gemma 4 with the model's bundled chat template and with vLLM's `tool_chat_template_gemma4.jinja` | Gemma 4 | pick the template with better tool-call results |
+| 7 | FP8-block vs FP8-dynamic tool-calling quality on H200 | Gemma 4 | the model cards report better agentic tool-calling recovery for FP8-dynamic; decide whether to switch |
+| 8 | Startup time and memory on L40S; output correctness at TP 4 over PCIe | L40S | pods ready within the startup probe budget; coherent output |
+| 9 | Decode speed on L40S (Triton attention for Gemma 4, Marlin MXFP4 for gpt-oss) | L40S | measured with GuideLLM in stage 08 |
+| 10 | `--kv-cache-dtype=fp8` to double the KV cache | optional | accuracy unchanged on the test prompts |
+
+## Round-robin baseline for the llm-d comparison
+
+All manifests enable the llm-d endpoint picker (`router.scheduler: {}`). For the baseline,
+stage 07 deploys the same model without `scheduler`. In that case the gateway sends traffic to
+the workload Service and the gateway proxy chooses the endpoint, by default with least-request
+balancing, not strict round-robin. Stage 07 documents how the baseline is configured.
