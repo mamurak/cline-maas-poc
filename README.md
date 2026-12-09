@@ -65,6 +65,7 @@ idempotent and free of secrets.
 | Runbooks | `docs/` | One runbook and test procedure per acceptance criterion | planned |
 | Usage export and showback | `scripts/` | Export and example showback (price per 1,000 tokens as parameter) | planned |
 | Code transformation samples | [`samples/code-transformation/`](samples/code-transformation/) | Legacy PowerShell, netsh and Bash scripts to transform | **drafted** |
+| Development cluster reference | [`reference/dev-cluster/`](reference/dev-cluster/) | Cleaned export of a working development installation, for comparison (not applied) | **exported** |
 
 ## Versions
 

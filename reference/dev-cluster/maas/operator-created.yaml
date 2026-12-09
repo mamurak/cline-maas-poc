@@ -1,0 +1,89 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: Config
+metadata:
+  name: default
+spec:
+  limitadorScrapeInterval: 30s
+  usageLogging: false
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaasTenantConfig
+metadata:
+  annotations:
+    maas.opendatahub.io/aitenant-name: models-as-a-service
+    maas.opendatahub.io/aitenant-namespace: ai-tenants
+  labels:
+    ai-gateway.opendatahub.io/tenant: models-as-a-service
+    app.kubernetes.io/managed-by: maas-controller
+    app.kubernetes.io/part-of: modelsasservice
+    maas.opendatahub.io/managed-by-aitenant: 'true'
+    maas.opendatahub.io/tenant-name: models-as-a-service
+    maas.opendatahub.io/tenant-namespace: models-as-a-service
+  name: default-tenant
+  namespace: models-as-a-service
+spec: {}
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: AITenant
+metadata:
+  name: models-as-a-service
+  namespace: ai-tenants
+spec:
+  gateway:
+    name: maas-default-gateway
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  annotations:
+    platform.opendatahub.io/instance.name: default-gateway
+    platform.opendatahub.io/type: OpenShift AI Self-Managed
+    platform.opendatahub.io/version: 3.5.2
+  labels:
+    platform.opendatahub.io/part-of: gatewayconfig
+  name: data-science-gateway-class
+spec:
+  controllerName: openshift.io/gateway-controller/v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  annotations:
+    platform.opendatahub.io/instance.name: default-gateway
+    platform.opendatahub.io/type: OpenShift AI Self-Managed
+    platform.opendatahub.io/version: 3.5.2
+  labels:
+    istio.io/rev: openshift-gateway
+    platform.opendatahub.io/part-of: gatewayconfig
+  name: data-science-gateway
+  namespace: openshift-ingress
+spec:
+  gatewayClassName: data-science-gateway-class
+  infrastructure:
+    parametersRef:
+      group: ''
+      kind: ConfigMap
+      name: data-science-gateway-config
+  listeners:
+  - allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: In
+            values:
+            - openshift-ingress
+            - redhat-ods-applications
+    name: https
+    port: 443
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - group: ''
+        kind: Secret
+        name: data-science-gateway-service-tls
+      mode: Terminate

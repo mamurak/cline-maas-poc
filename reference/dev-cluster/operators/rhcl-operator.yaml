@@ -1,0 +1,15 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhcl-operator
+  namespace: openshift-operators
+spec:
+  channel: stable-1.4
+  installPlanApproval: Manual
+  name: rhcl-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  startingCSV: rhcl-operator.v1.4.4

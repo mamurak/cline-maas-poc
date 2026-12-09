@@ -1,0 +1,101 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: keycloak
+spec:
+  additionalOptions:
+  - name: enable-recovery
+    value: 'true'
+  db:
+    database: keycloak
+    host: keycloak-pgsql
+    passwordSecret:
+      key: password
+      name: keycloak-pgsql-user
+    usernameSecret:
+      key: user
+      name: keycloak-pgsql-user
+    vendor: postgres
+  hostname:
+    hostname: sso.apps.example.com
+    strict: false
+    strictBackchannel: false
+  http:
+    httpEnabled: false
+    tlsSecret: keycloak-tls
+  ingress:
+    enabled: false
+  instances: 1
+  transaction:
+    xaEnabled: true
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: sso
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm:
+    clients:
+    - clientAuthenticatorType: client-secret
+      clientId: idp-4-ocp
+      directAccessGrantsEnabled: true
+      enabled: true
+      frontchannelLogout: false
+      protocol: openid-connect
+      publicClient: false
+      redirectUris:
+      - '*'
+      secret: CHANGE-ME-secret
+      serviceAccountsEnabled: true
+      standardFlowEnabled: true
+    duplicateEmailsAllowed: false
+    enabled: true
+    groups:
+    - name: admins
+    - name: users
+    id: sso
+    loginWithEmailAllowed: true
+    realm: sso
+    registrationAllowed: false
+    roles:
+      realm:
+      - description: Default user role
+        name: user
+      - description: Administrator role
+        name: admin
+    sslRequired: external
+    users:
+    - credentials:
+      - temporary: false
+        type: password
+        value: CHANGE-ME-password
+      email: admin@example.com
+      emailVerified: true
+      enabled: true
+      firstName: Admin
+      groups:
+      - /admins
+      lastName: Demo
+      realmRoles:
+      - admin
+      username: admin
+    - credentials:
+      - temporary: false
+        type: password
+        value: CHANGE-ME-password
+      email: user1@example.com
+      emailVerified: true
+      enabled: true
+      firstName: User1
+      groups:
+      - /users
+      lastName: Demo
+      realmRoles:
+      - user
+      username: user1

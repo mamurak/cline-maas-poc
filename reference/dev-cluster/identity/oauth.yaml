@@ -1,0 +1,25 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: config.openshift.io/v1
+kind: OAuth
+metadata:
+  name: cluster
+spec:
+  identityProviders:
+  - mappingMethod: claim
+    name: rhbk
+    openID:
+      claims:
+        email:
+        - email
+        name:
+        - name
+        preferredUsername:
+        - preferred_username
+      clientID: idp-4-ocp
+      clientSecret:
+        name: openid-client-secret-bb6zw
+      extraScopes: []
+      issuer: https://sso.apps.example.com/realms/sso
+    type: OpenID
