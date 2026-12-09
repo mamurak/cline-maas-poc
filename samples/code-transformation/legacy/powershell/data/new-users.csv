@@ -1,0 +1,6 @@
+FirstName;LastName;Department;Title;Manager;StartDate
+Alex;Doe;Network Operations;Network Engineer;jroe;2027-01-04
+Sam;Rivera;Automation;Platform Engineer;;2027-01-04
+Jordan;Lee;Service Desk;Support Analyst;mpatel;2027-01-11
+Taylor;Nguyen;Automation;Automation Engineer;;2027-01-11
+Casey;Smith-Johnson;Finance;Analyst;;2027-01-18

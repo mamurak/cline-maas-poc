@@ -1,0 +1,5 @@
+name,team_group,environment,cpu,memory,pods
+netops-tools-dev,team-netops,dev,4,8Gi,30
+netops-tools-prod,team-netops,prod,8,16Gi,50
+automation-portal-dev,team-platform,dev,6,12Gi,40
+automation-portal-prod,team-platform,prod,12,24Gi,60

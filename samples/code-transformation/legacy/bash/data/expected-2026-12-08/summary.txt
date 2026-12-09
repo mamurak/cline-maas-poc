@@ -1,0 +1,36 @@
+Access log report for 2026-12-08
+==============================
+Total requests : 400
+5xx errors     : 10 (2.50 %)
+Avg resp time  : 67.1 ms
+P95 resp time  : 176 ms
+
+Status classes:
+    356 2xx
+     28 3xx
+      6 4xx
+     10 5xx
+
+Top URLs:
+     65 /api/v1/tickets
+     46 /reports/daily
+     44 /index.html
+     38 /static/style.css
+     38 /login
+     37 /api/v1/search
+     36 /api/v1/users/me
+     34 /health
+     33 /static/app.js
+     29 /
+
+Top clients:
+     61 198.51.100.6
+     42 203.0.113.8
+     42 192.0.2.11
+     42 192.0.2.10
+     41 192.0.2.77
+     39 192.0.2.12
+     38 198.51.100.90
+     34 198.51.100.5
+     31 192.0.2.40
+     30 192.0.2.25

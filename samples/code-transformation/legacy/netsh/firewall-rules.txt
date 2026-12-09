@@ -1,0 +1,8 @@
+# name;direction;action;protocol;localport;remoteip
+RDP-Management;in;allow;TCP;3389;198.51.100.0/24
+WinRM-HTTPS-Automation;in;allow;TCP;5986;198.51.100.10,198.51.100.11
+SNMP-Monitoring;in;allow;UDP;161;198.51.100.20
+Monitoring-Agent;in;allow;TCP;9182;198.51.100.20,198.51.100.21
+Backup-Agent;in;allow;TCP;10000-10010;192.0.2.200
+App-HTTPS;in;allow;TCP;443;any
+Block-Telnet-Out;out;block;TCP;23;any

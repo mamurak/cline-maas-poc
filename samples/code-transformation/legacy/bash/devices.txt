@@ -1,0 +1,6 @@
+# hostname type
+core-sw1.corp.example.com nxos
+core-sw2.corp.example.com nxos
+dist-sw1.corp.example.com ios
+dist-sw2.corp.example.com ios
+edge-rtr1.corp.example.com junos
