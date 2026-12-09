@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Blocks the commit if the commit message matches the customer denylist.
+set -uo pipefail
+hooks="$(cd "$(dirname "$0")" && pwd)"
+
+git stripspace --strip-comments < "$1" | "$hooks/denylist-scan.sh" "commit message"
+rc=$?
+if [[ $rc -ne 0 ]]; then
+  echo "Commit aborted. Your message was kept in $1; reuse it with: git commit -e -F $1" >&2
+fi
+exit $rc

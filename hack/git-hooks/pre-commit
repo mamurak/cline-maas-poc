@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Blocks the commit if added lines or file paths in the staged diff match the customer denylist.
+# Installed into .git/hooks by hack/install-git-hooks.sh. Removed lines are not checked, so deleting a leaked term is always possible.
+set -uo pipefail
+hooks="$(cd "$(dirname "$0")" && pwd)"
+
+{
+  # Staged file paths (catches new and renamed files with a customer term in the name)
+  git diff --cached --name-only --diff-filter=ACMR -z | tr '\0' '\n' | sed 's/^/path: /'
+  # Added lines, prefixed with their file
+  git diff --cached -a -U0 --no-color --no-ext-diff --diff-filter=ACMR |
+    awk '/^\+\+\+ /{ f = substr($0, 7); next } /^\+/{ print f ": " substr($0, 2) }'
+} | "$hooks/denylist-scan.sh" "staged changes"
+rc=$?
+if [[ $rc -ne 0 ]]; then
+  echo "Commit aborted. Replace the term with a neutral placeholder or move the file to local/." >&2
+fi
+exit $rc
