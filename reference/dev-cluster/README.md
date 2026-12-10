@@ -107,3 +107,14 @@ guide [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) (
 - **Result.** `ModelsAsAServiceReady=True`. `/maas-api/health` returns
   `{"status":"healthy"}` over the ingress certificate, and `/v1/models` without an API key
   returns HTTP 401.
+
+## Deploying the Gemma model on the development cluster
+
+On 10 December 2026 `manifests/04-models/l40s/gemma-4-31b` was applied unchanged; the results
+are in [the stage 04 README](../../manifests/04-models/README.md#observed-on-the-development-cluster).
+For the test, a temporary MaaS authorization policy and subscription for all authenticated users
+were created by hand (not exported, not part of this repository). Stage 05 replaces them with
+subscriptions per group.
+
+The MaaS API key cleanup CronJob in `redhat-ai-gateway-infra` failed its first run, which
+started before `maas-api` was ready. The next scheduled run succeeded. No action is needed.
