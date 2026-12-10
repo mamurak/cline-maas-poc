@@ -4,7 +4,7 @@ Configuration exported from the development cluster that the stages in `manifest
 and tested on. It shows what a working installation looks like. It is **not** a set of stage
 manifests: do not apply it as is.
 
-Exported on 9 December 2026 with [`hack/export-dev-cluster.sh`](../../hack/export-dev-cluster.sh)
+Exported on 9 December 2026 (MaaS platform objects added on 10 December) with [`hack/export-dev-cluster.sh`](../../hack/export-dev-cluster.sh)
 (read-only `oc get`). Run the script again to refresh the files, then review the diff.
 
 ## Development cluster
@@ -27,7 +27,11 @@ ImageDigestMirrorSet), has no H200 GPUs and no Active Directory, and runs Dev Sp
 | `storage/` | OpenShift Data Foundation StorageCluster (Ceph RBD, CephFS, Multicloud Object Gateway for S3) |
 | `devspaces/` | CheCluster |
 | `identity/` | Red Hat build of Keycloak instance and realm, OAuth identity provider (stand-in for LDAP) |
-| `rhoai/` | DSCInitialization, DataScienceCluster |
+| `rhoai/` | DSCInitialization, DataScienceCluster, dashboard configuration (`modelAsService: true`) |
+| `monitoring/` | `cluster-monitoring-config` with user workload monitoring enabled |
+| `maas/kuadrant.yaml` | Kuadrant instance, Authorino with the TLS listener, the annotated Authorino Service |
+| `maas/gateway.yaml` | GatewayClass `openshift-default`, gateway proxy resource options, Gateway `maas-default-gateway` |
+| `maas/postgres.yaml` | PostgreSQL 16 for the MaaS API key store (PVC, Service, Deployment; the Secrets are not exported) |
 | `maas/operator-created.yaml` | Objects the OpenShift AI operator created, for comparison: MaaS Config, MaasTenantConfig, AITenant, the default data science Gateway |
 
 ## How the files are cleaned
@@ -71,3 +75,35 @@ Not exported:
   a development cluster. The Keycloak groups are not synchronised to OpenShift groups.
 - **User workload monitoring.** It is not enabled yet: there is no `cluster-monitoring-config`
   ConfigMap.
+
+## Installing the MaaS platform on the development cluster
+
+On 10 December 2026 the MaaS platform was installed by following Phases 2 to 4 of the community
+guide [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) (commit
+`d2e6c3b`), with these deviations and observations:
+
+- **Skipped:** Phase 1, because its Subscriptions use the unpinned channels `stable`
+  (Connectivity Link) and `stable-3.x` (OpenShift AI). Also skipped: the guide's
+  DataScienceCluster, which enables components outside this repository's scope, and its GPU
+  HardwareProfile.
+- **Authorino serving certificate.** The guide creates the Authorino Service with the
+  `service.beta.openshift.io/serving-cert-secret-name` annotation before the Kuadrant
+  instance. With Connectivity Link 1.4.4, the Authorino operator then took over the Service and
+  removed the annotation, so `authorino-server-cert` was never created. Annotating the Service
+  after Kuadrant was `Ready` worked, and the annotation persisted.
+- **Authorino CA environment.** `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` are set on the
+  `authorino` Deployment with `oc set env`. That Deployment is operator-managed and not
+  exported. The values persisted after the operator reconciled. To test: they survive an
+  operator upgrade.
+- **DNS.** On AWS, OpenShift created a DNSRecord for the Gateway listener hostname
+  (`maas.apps.<domain>`) pointing at the cloud load balancer. Without a cloud load balancer,
+  the Gateway needs MetalLB and a DNS record or passthrough Route instead.
+- **Database secret in two namespaces.** In OpenShift AI 3.5, `maas-api` runs in
+  `redhat-ai-gateway-infra` and reads `maas-db-config` there. Its connection URL must use the
+  fully qualified Service name `postgres.redhat-ods-applications.svc`.
+- **Route label.** The Gateway admits routes only from namespaces labelled
+  `maas.opendatahub.io/gateway-access: "true"`. The operator sets the label on
+  `redhat-ai-gateway-infra`, and `manifests/04-models` sets it on the model namespace.
+- **Result.** `ModelsAsAServiceReady=True`. `/maas-api/health` returns
+  `{"status":"healthy"}` over the ingress certificate, and `/v1/models` without an API key
+  returns HTTP 401.

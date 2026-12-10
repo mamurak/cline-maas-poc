@@ -1,0 +1,61 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kuadrant-system
+---
+apiVersion: kuadrant.io/v1beta1
+kind: Kuadrant
+metadata:
+  name: kuadrant
+  namespace: kuadrant-system
+spec:
+  observability:
+    enable: true
+---
+apiVersion: operator.authorino.kuadrant.io/v1beta1
+kind: Authorino
+metadata:
+  name: authorino
+  namespace: kuadrant-system
+spec:
+  clusterWide: true
+  healthz: {}
+  listener:
+    ports: {}
+    tls:
+      certSecretRef:
+        name: authorino-server-cert
+      enabled: true
+  metrics: {}
+  oidcServer:
+    tls:
+      enabled: false
+  supersedingHostSubsets: true
+  tracing:
+    endpoint: ''
+  volumes: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: authorino-server-cert
+  name: authorino-authorino-authorization
+  namespace: kuadrant-system
+spec:
+  ports:
+  - name: grpc
+    port: 50051
+    protocol: TCP
+    targetPort: 50051
+  - name: http
+    port: 5001
+    protocol: TCP
+    targetPort: 5001
+  selector:
+    authorino-resource: authorino
+    control-plane: controller-manager
+  type: ClusterIP

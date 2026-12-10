@@ -67,6 +67,18 @@ maas/operator-created.yaml|maastenantconfig.maas.opendatahub.io|default-tenant|m
 maas/operator-created.yaml|aitenant.maas.opendatahub.io|models-as-a-service|ai-tenants
 maas/operator-created.yaml|gatewayclass.gateway.networking.k8s.io|data-science-gateway-class|
 maas/operator-created.yaml|gateway.gateway.networking.k8s.io|data-science-gateway|openshift-ingress
+maas/kuadrant.yaml|namespace|kuadrant-system|
+maas/kuadrant.yaml|kuadrant.kuadrant.io|kuadrant|kuadrant-system
+maas/kuadrant.yaml|authorino.operator.authorino.kuadrant.io|authorino|kuadrant-system
+maas/kuadrant.yaml|service|authorino-authorino-authorization|kuadrant-system
+maas/gateway.yaml|gatewayclass.gateway.networking.k8s.io|openshift-default|
+maas/gateway.yaml|configmap|maas-gateway-options|openshift-ingress
+maas/gateway.yaml|gateway.gateway.networking.k8s.io|maas-default-gateway|openshift-ingress
+maas/postgres.yaml|persistentvolumeclaim|postgres-data|redhat-ods-applications
+maas/postgres.yaml|service|postgres|redhat-ods-applications
+maas/postgres.yaml|deployment|postgres|redhat-ods-applications
+monitoring/cluster-monitoring-config.yaml|configmap|cluster-monitoring-config|openshift-monitoring
+rhoai/odh-dashboard-config.yaml|odhdashboardconfig|odh-dashboard-config|redhat-ods-applications
 EOF
 
 tmp="$(mktemp -d)"
@@ -102,7 +114,9 @@ DROP_KEY = re.compile(r"^(olm\.|operators\.coreos\.com/|operatorframework\.io/|k
                       r"|pod-security\.kubernetes\.io/|security\.openshift\.io/|openshift\.io/sa\.scc\."
                       r"|kubectl\.kubernetes\.io/last-applied-configuration$|che\.eclipse\.org/checluster-defaults-cleanup$"
                       r"|openshift\.io/requester$|capability\.openshift\.io/|include\.release\.openshift\.io/"
-                      r"|release\.openshift\.io/|platform\.opendatahub\.io/instance\.(uid|generation)$)")
+                      r"|release\.openshift\.io/|platform\.opendatahub\.io/instance\.(uid|generation)$"
+                      r"|deployment\.kubernetes\.io/revision$|pv\.kubernetes\.io/|volume\.beta\.kubernetes\.io/"
+                      r"|volume\.kubernetes\.io/|service\.(alpha|beta)\.openshift\.io/serving-cert-signed-by$)")
 SECRET_KEYS = {"secret", "password", "token", "secretData", "credentialData", "hashedSaltedValue", "salt"}
 IPV4 = re.compile(r"\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b")
 
@@ -145,6 +159,15 @@ def clean(obj):
     if obj.get("kind") == "OperatorGroup":
         # OLM-generated names carry a random suffix; use the namespace name, as a GitOps manifest would.
         meta["name"] = meta.get("namespace", meta["name"])
+    spec = obj.get("spec") or {}
+    if obj.get("kind") == "Service":
+        # Cluster-assigned addresses.
+        for k in ("clusterIP", "clusterIPs", "ipFamilies", "ipFamilyPolicy", "internalTrafficPolicy", "sessionAffinity"):
+            spec.pop(k, None)
+    if obj.get("kind") == "PersistentVolumeClaim":
+        spec.pop("volumeName", None)
+    if obj.get("kind") == "Deployment":
+        (spec.get("template", {}).get("metadata", {}).get("annotations") or {}).pop("kubectl.kubernetes.io/restartedAt", None)
     order = ["apiVersion", "kind", "metadata", "spec"]
     obj = {k: obj[k] for k in order if k in obj} | {k: v for k, v in obj.items() if k not in order}
     return scrub(obj)

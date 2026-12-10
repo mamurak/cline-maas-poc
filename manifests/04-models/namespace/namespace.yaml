@@ -7,4 +7,5 @@ metadata:
     opendatahub.io/dashboard: "true"
     # Allows HTTPRoutes from this namespace to attach to the MaaS gateway.
     # Must match the allowedRoutes namespace selector of the MaaS Gateway (stage 03).
-    gateway-access: "true"
+    # The OpenShift AI operator sets the same label on redhat-ai-gateway-infra (maas-api route).
+    maas.opendatahub.io/gateway-access: "true"

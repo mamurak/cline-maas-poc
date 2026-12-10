@@ -1,0 +1,78 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: openshift-default
+spec:
+  controllerName: openshift.io/gateway-controller/v1
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: maas-gateway-options
+  namespace: openshift-ingress
+data:
+  deployment: |
+    spec:
+      template:
+        spec:
+          containers:
+          - name: istio-proxy
+            resources:
+              requests:
+                # 500m, not 100m: the Sail Operator gives this Deployment an HPA
+                # that targets 80% CPU *of the request*. A gateway running the
+                # Kuadrant Wasm filters idles at 145-271m, so a 100m request put
+                # the HPA permanently at maxReplicas (10 pods x 2Gi).
+                cpu: 500m
+                memory: 256Mi
+              limits:
+                cpu: "2"
+                memory: 2Gi
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  annotations:
+    opendatahub.io/managed: 'false'
+    security.opendatahub.io/authorino-tls-bootstrap: 'true'
+  labels:
+    istio.io/rev: openshift-gateway
+  name: maas-default-gateway
+  namespace: openshift-ingress
+spec:
+  gatewayClassName: openshift-default
+  infrastructure:
+    parametersRef:
+      group: ''
+      kind: ConfigMap
+      name: maas-gateway-options
+  listeners:
+  - allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            maas.opendatahub.io/gateway-access: 'true'
+    hostname: maas.apps.example.com
+    name: http
+    port: 80
+    protocol: HTTP
+  - allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchLabels:
+            maas.opendatahub.io/gateway-access: 'true'
+    hostname: maas.apps.example.com
+    name: https
+    port: 443
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - group: ''
+        kind: Secret
+        name: cert-manager-ingress-cert
+      mode: Terminate

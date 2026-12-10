@@ -22,8 +22,8 @@ image is used.
 - Stage 03 is complete: Connectivity Link and the `maas-default-gateway` Gateway in
   `openshift-ingress`. Without the Kuadrant `AuthPolicy` CRD, the OpenShift AI controller does
   not keep the model's HTTPRoute.
-- The Gateway's `allowedRoutes` selects namespaces labelled `gateway-access: "true"` (set in
-  `namespace/namespace.yaml`).
+- The Gateway's `allowedRoutes` selects namespaces labelled
+  `maas.opendatahub.io/gateway-access: "true"` (set in `namespace/namespace.yaml`).
 - The ModelCar images are mirrored and pullable with the cluster's global pull secret.
 - GPU nodes carry the `nvidia.com/gpu.product` label used in `nodeSelector` (check with
   `oc get nodes -L nvidia.com/gpu.product`) and the `nvidia.com/gpu:NoSchedule` taint, which
