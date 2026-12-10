@@ -22,7 +22,7 @@ ImageDigestMirrorSet), has no H200 GPUs and no Active Directory, and runs Dev Sp
 
 | Path | Objects |
 | --- | --- |
-| `operators/` | Namespace, OperatorGroup and Subscription per operator |
+| `operators/` | Namespace, OperatorGroup and Subscription per operator (OpenTelemetry added on 10 December) |
 | `gpu/` | NodeFeatureDiscovery instance, NVIDIA ClusterPolicy |
 | `storage/` | OpenShift Data Foundation StorageCluster (Ceph RBD, CephFS, Multicloud Object Gateway for S3) |
 | `devspaces/` | CheCluster |
@@ -73,8 +73,8 @@ Not exported:
 - **Identity on the development cluster.** It uses Keycloak over OpenID Connect instead of
   LDAP. The realm allows any redirect URI and direct access grants, which is acceptable only for
   a development cluster. The Keycloak groups are not synchronised to OpenShift groups.
-- **User workload monitoring.** It is not enabled yet: there is no `cluster-monitoring-config`
-  ConfigMap.
+- **User workload monitoring.** Enabled with `cluster-monitoring-config`
+  (`enableUserWorkload: true`). The OpenShift AI monitoring stack below does not depend on it.
 
 ## Installing the MaaS platform on the development cluster
 
@@ -118,3 +118,41 @@ subscriptions per group.
 
 The MaaS API key cleanup CronJob in `redhat-ai-gateway-infra` failed its first run, which
 started before `maas-api` was ready. The next scheduled run succeeded. No action is needed.
+
+## Enabling MaaS monitoring on the development cluster
+
+On 10 December 2026 the metrics part of the OpenShift AI and MaaS monitoring was enabled. Usage
+logging with Loki (stage 06) and tracing are not enabled yet.
+
+1. **Red Hat build of OpenTelemetry operator** (`operators/opentelemetry.yaml`), pinned like the
+   other operators. The OpenShift AI monitoring controller requires it as soon as metrics or
+   traces are set, in addition to the Cluster Observability Operator. The Tempo operator is only
+   required for traces. Source: `red-hat-data-services/rhods-operator`, tag `rhoai-3.5.2`,
+   `internal/controller/services/monitoring/monitoring_controller_support.go`
+   (`checkMonitoringPreconditions`).
+2. **DSCInitialization metrics** (`rhoai/dscinitialization.yaml`): `replicas: 1`, storage `5Gi`,
+   retention `90d` (the operator defaults). The operator then creates a MonitoringStack, a
+   ThanosQuerier, Perses with data sources, and an OpenTelemetry collector in
+   `redhat-ods-monitoring`. The collector scrapes every ServiceMonitor and PodMonitor labelled
+   `monitoring.opendatahub.io/scrape: "true"`: Limitador, the MaaS gateway, `maas-api`, and the
+   vLLM and scheduler pods of each model.
+3. **MaaS gateway telemetry** (`maas/operator-created.yaml`, `MaasTenantConfig default-tenant`):
+   `spec.telemetry.enabled: true`. The CRD shows `true` as default, but with `telemetry` unset
+   the controller treats it as off. Source: `red-hat-data-services/models-as-a-service`, branch
+   `rhoai-3.5`, `maas-controller/pkg/platform/tenantreconcile/postrender.go`
+   (`isTelemetryEnabled`). The controller then creates the Kuadrant TelemetryPolicy
+   `maas-telemetry` and the Istio Telemetry `latency-per-subscription` in `openshift-ingress`.
+
+Result:
+
+- The Limitador metrics `authorized_calls` and `authorized_hits` (tokens) carry the labels
+  `subscription`, `model`, `organization_id` and `cost_center` for requests made after telemetry
+  was enabled. Older counts stay in a series without these labels. The MaaS usage dashboard
+  (`dashboard-3-maas-usage-admin`) reads these metrics from the OpenShift AI Thanos querier.
+- A streamed request with `stream_options.include_usage` returns the token usage in its final
+  chunk.
+- No `user` label: `captureUser` stays at its default `false`. Per-user metrics have data
+  protection implications; per-user records are planned through usage logging (stage 06).
+- To test: the Istio request duration metric shows `subscription="unknown"` for all requests,
+  although the gateway AuthPolicy injects `X-MaaS-Subscription`. Expected: the subscription
+  name.

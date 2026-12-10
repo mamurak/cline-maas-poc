@@ -9,7 +9,11 @@ spec:
   applicationsNamespace: redhat-ods-applications
   monitoring:
     managementState: Managed
-    metrics: {}
+    metrics:
+      replicas: 1
+      storage:
+        retention: 90d
+        size: 5Gi
     namespace: redhat-ods-monitoring
   trustedCABundle:
     customCABundle: ''

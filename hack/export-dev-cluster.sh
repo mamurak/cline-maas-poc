@@ -53,6 +53,9 @@ operators/gitops.yaml|subscription.operators.coreos.com|openshift-gitops-operato
 operators/rhbk.yaml|namespace|keycloak|
 operators/rhbk.yaml|operatorgroup|-|keycloak
 operators/rhbk.yaml|subscription.operators.coreos.com|rhbk-operator|keycloak
+operators/opentelemetry.yaml|namespace|openshift-opentelemetry-operator|
+operators/opentelemetry.yaml|operatorgroup|-|openshift-opentelemetry-operator
+operators/opentelemetry.yaml|subscription.operators.coreos.com|opentelemetry-product|openshift-opentelemetry-operator
 gpu/nodefeaturediscovery.yaml|nodefeaturediscovery|nfd-instance|openshift-nfd
 gpu/clusterpolicy.yaml|clusterpolicy.nvidia.com|gpu-cluster-policy|
 storage/storagecluster.yaml|storagecluster|ocs-storagecluster|openshift-storage
@@ -116,7 +119,7 @@ DROP_KEY = re.compile(r"^(olm\.|operators\.coreos\.com/|operatorframework\.io/|k
                       r"|openshift\.io/requester$|capability\.openshift\.io/|include\.release\.openshift\.io/"
                       r"|release\.openshift\.io/|platform\.opendatahub\.io/instance\.(uid|generation)$"
                       r"|deployment\.kubernetes\.io/revision$|pv\.kubernetes\.io/|volume\.beta\.kubernetes\.io/"
-                      r"|volume\.kubernetes\.io/|service\.(alpha|beta)\.openshift\.io/serving-cert-signed-by$)")
+                      r"|volume\.kubernetes\.io/|service\.(alpha|beta)\.openshift\.io/serving-cert-signed-by$|extensions\.kuadrant\.io/trigger-)")
 SECRET_KEYS = {"secret", "password", "token", "secretData", "credentialData", "hashedSaltedValue", "salt"}
 IPV4 = re.compile(r"\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b")
 
