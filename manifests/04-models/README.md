@@ -103,6 +103,28 @@ reference the model (stage 05).
 | 9 | Decode speed on L40S (Triton attention for Gemma 4, Marlin MXFP4 for gpt-oss) | L40S | measured with GuideLLM in stage 08 |
 | 10 | `--kv-cache-dtype=fp8` to double the KV cache | optional | accuracy unchanged on the test prompts |
 
+## Optional: distributed tracing
+
+Tracing needs the OpenShift AI tracing stack (DSCInitialization `spec.monitoring.traces` with the
+Tempo operator). KServe then adds tracing to vLLM and the llm-d scheduler of a model only if its
+LLMInferenceService has `spec.tracing`. The default endpoint `http://otel-collector:4317` does
+not exist, so set the OpenShift AI collector:
+
+```yaml
+spec:
+  tracing:
+    exporterEndpoint: http://data-science-collector-collector.redhat-ods-monitoring.svc.cluster.local:4317
+    exporter: otlp
+    sampler: parentbased_traceidratio
+    samplerArg: "0.1"
+```
+
+Adding or changing `spec.tracing` restarts the model pods. If all GPUs on the node are in use,
+the rolling update cannot start the new pod: reduce `replicas` by one first, then restore it
+when the new pod is ready. Tested on the development cluster with the L40S Gemma
+configuration; vLLM logs the endpoint at startup (`otlp_traces_endpoint`). See
+[the development cluster notes](../../reference/dev-cluster/README.md#enabling-tracing-on-the-development-cluster).
+
 ## Round-robin baseline for the llm-d comparison
 
 All manifests enable the llm-d endpoint picker (`router.scheduler: {}`). For the baseline,

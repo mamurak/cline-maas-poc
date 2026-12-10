@@ -22,13 +22,13 @@ ImageDigestMirrorSet), has no H200 GPUs and no Active Directory, and runs Dev Sp
 
 | Path | Objects |
 | --- | --- |
-| `operators/` | Namespace, OperatorGroup and Subscription per operator (OpenTelemetry added on 10 December) |
+| `operators/` | Namespace, OperatorGroup and Subscription per operator (OpenTelemetry, Loki and Tempo added on 10 December) |
 | `gpu/` | NodeFeatureDiscovery instance, NVIDIA ClusterPolicy |
 | `storage/` | OpenShift Data Foundation StorageCluster (Ceph RBD, CephFS, Multicloud Object Gateway for S3) |
 | `devspaces/` | CheCluster |
 | `identity/` | Red Hat build of Keycloak instance and realm, OAuth identity provider (stand-in for LDAP) |
 | `rhoai/` | DSCInitialization, DataScienceCluster, dashboard configuration (`modelAsService: true`) |
-| `monitoring/` | `cluster-monitoring-config` with user workload monitoring enabled |
+| `monitoring/` | `cluster-monitoring-config` with user workload monitoring enabled; ObjectBucketClaim and LokiStack `usage` for MaaS usage logging (`usage-logging.yaml`); trace writer RBAC workaround (`tracing.yaml`) |
 | `maas/kuadrant.yaml` | Kuadrant instance, Authorino with the TLS listener, the annotated Authorino Service |
 | `maas/gateway.yaml` | GatewayClass `openshift-default`, gateway proxy resource options, Gateway `maas-default-gateway` |
 | `maas/postgres.yaml` | PostgreSQL 16 for the MaaS API key store (PVC, Service, Deployment; the Secrets are not exported) |
@@ -121,8 +121,8 @@ started before `maas-api` was ready. The next scheduled run succeeded. No action
 
 ## Enabling MaaS monitoring on the development cluster
 
-On 10 December 2026 the metrics part of the OpenShift AI and MaaS monitoring was enabled. Usage
-logging with Loki (stage 06) and tracing are not enabled yet.
+On 10 December 2026 the OpenShift AI and MaaS monitoring was enabled in three steps: metrics
+(this section), then usage logging and tracing (next sections).
 
 1. **Red Hat build of OpenTelemetry operator** (`operators/opentelemetry.yaml`), pinned like the
    other operators. The OpenShift AI monitoring controller requires it as soon as metrics or
@@ -151,8 +151,71 @@ Result:
   (`dashboard-3-maas-usage-admin`) reads these metrics from the OpenShift AI Thanos querier.
 - A streamed request with `stream_options.include_usage` returns the token usage in its final
   chunk.
-- No `user` label: `captureUser` stays at its default `false`. Per-user metrics have data
-  protection implications; per-user records are planned through usage logging (stage 06).
+- Per-user metrics: `spec.telemetry.metrics.captureUser: true` was set later the same day. The
+  Limitador metrics then also carry a `user` label. The CRD warns about data protection
+  implications: decide this per environment.
 - To test: the Istio request duration metric shows `subscription="unknown"` for all requests,
   although the gateway AuthPolicy injects `X-MaaS-Subscription`. Expected: the subscription
   name.
+
+## Enabling MaaS usage logging on the development cluster
+
+1. **Loki operator** (`operators/loki.yaml`), channel `stable-6.6`, pinned.
+2. **Object storage:** an ObjectBucketClaim `loki-usage` on the OpenShift Data Foundation
+   Multicloud Object Gateway (`monitoring/usage-logging.yaml`). The LokiStack Secret
+   `loki-usage-s3` (keys `bucketnames`, `endpoint`, `access_key_id`, `access_key_secret`) was
+   built from the claim's ConfigMap and Secret and is not exported. The endpoint is
+   `https://s3.openshift-storage.svc:443`, so the LokiStack trusts the service CA through the
+   ConfigMap `openshift-service-ca.crt` (`spec.storage.tls.caName`).
+3. **LokiStack `usage`** in `redhat-ods-monitoring` (the MaaS monitoring namespace, from the
+   `maas-parameters` ConfigMap), size `1x.pico`, tenant mode `openshift-logging`, with OTLP
+   stream labels `service.name`, `subscription`, `model`, `response_type` and
+   `kubernetes_namespace_name`. Ready after about 4 minutes.
+4. **MaaS `Config default`:** `spec.usageLogging: true`. The controller then created the
+   EnvoyFilter `maas-model-access-logs`, the OpenTelemetry collector `usage-logs`, the tenancy
+   proxy and the Perses dashboards `dashboard-4-maas-usage-logs-admin` and
+   `dashboard-5-maas-usage-logs`.
+
+Result: every inference request produces one record in the LokiStack (`application` tenant),
+with `user_id`, `groups`, `subscription`, `model`, `response_code` and the prompt, completion
+and total tokens, including streamed requests with `include_usage`. No prompt content.
+
+To test: `key_id` and `key_name` are `-` for requests made with an API key. The access log
+reads them from the wasm filter state (`wasm.kuadrant.auth.identity.keyId`), which stays empty
+with Connectivity Link 1.4.4, although the gateway AuthPolicy exposes `keyId` and `keyName`.
+Expected: the API key ID and name. Source: `red-hat-data-services/models-as-a-service`, branch
+`rhoai-3.5`, `deployment/components/observability/usage-logs/envoy-otel-access-log.yaml`.
+
+## Enabling tracing on the development cluster
+
+1. **Tempo operator** (`operators/tempo.yaml`), channel `stable`, pinned.
+2. **DSCInitialization traces:** `sampleRatio: "0.1"`, `storage.backend: pv`, retention `2160h`
+   (the operator defaults). The operator creates a TempoMonolithic with OpenShift multitenancy
+   (tenant `redhat-ods-monitoring`) on a 10Gi volume, adds a traces pipeline from its
+   OpenTelemetry collector to Tempo, and creates an `Instrumentation`.
+3. **Write access for the collector (workaround):** the collector authenticates to the Tempo
+   gateway with its ServiceAccount token, but OpenShift AI 3.5.2 does not grant that account
+   write access to the tenant. Every export failed with `PermissionDenied: forbidden` until the
+   ClusterRole and ClusterRoleBinding in `monitoring/tracing.yaml` were added (`create` on
+   `tempo.grafana.com`, resource `redhat-ods-monitoring`, name `traces`).
+4. **Tracing per model:** KServe injects tracing into vLLM and the llm-d scheduler only when the
+   LLMInferenceService has `spec.tracing`. Its default endpoint `http://otel-collector:4317`
+   does not exist; the OpenShift AI collector Service is
+   `data-science-collector-collector.redhat-ods-monitoring.svc.cluster.local:4317`. See the
+   optional tracing section in [the stage 04 README](../../manifests/04-models/README.md).
+   Source: `red-hat-data-services/kserve`, branch `rhoai-3.5`,
+   `pkg/apis/serving/v1alpha2/llm_inference_service_types.go` (`TracingSpec`) and
+   `pkg/controller/v1alpha2/llmisvc/tracing.go`.
+
+Result: Tempo receives traces from the services `inference-scheduler` (root span
+`gateway.request`) and `inference-server-decode` (vLLM).
+
+Observations:
+
+- The `Instrumentation` created by the operator points to `data-science-collector:4317`, a
+  Service that does not exist. Workloads that rely on automatic instrumentation would not
+  deliver traces. The model tracing above does not use it.
+- Changing `spec.tracing` rolls the model pods. With all GPUs in use and two replicas, the
+  rolling update stalls: `maxUnavailable` of 25% rounds down to 0, and the new pod waits for
+  GPUs. On the development cluster the model was scaled to one replica, changed, and scaled
+  back to two; one replica served throughout.

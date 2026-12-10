@@ -1,0 +1,47 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: objectbucket.io/v1alpha1
+kind: ObjectBucketClaim
+metadata:
+  labels:
+    app: noobaa
+    bucket-provisioner: openshift-storage.noobaa.io-obc
+    noobaa-domain: openshift-storage.noobaa.io
+  name: loki-usage
+  namespace: redhat-ods-monitoring
+spec:
+  generateBucketName: loki-usage
+  storageClassName: openshift-storage.noobaa.io
+---
+apiVersion: loki.grafana.com/v1
+kind: LokiStack
+metadata:
+  name: usage
+  namespace: redhat-ods-monitoring
+spec:
+  limits:
+    global:
+      otlp:
+        streamLabels:
+          resourceAttributes:
+          - name: service.name
+          - name: subscription
+          - name: model
+          - name: response_type
+          - name: kubernetes_namespace_name
+  managementState: Managed
+  size: 1x.pico
+  storage:
+    schemas:
+    - effectiveDate: '2024-10-01'
+      version: v13
+    secret:
+      credentialMode: static
+      name: loki-usage-s3
+      type: s3
+    tls:
+      caName: openshift-service-ca.crt
+  storageClassName: gp3-csi
+  tenants:
+    mode: openshift-logging

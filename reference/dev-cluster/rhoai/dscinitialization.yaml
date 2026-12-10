@@ -15,6 +15,11 @@ spec:
         retention: 90d
         size: 5Gi
     namespace: redhat-ods-monitoring
+    traces:
+      sampleRatio: '0.1'
+      storage:
+        backend: pv
+        retention: 2160h
   trustedCABundle:
     customCABundle: ''
     managementState: Managed

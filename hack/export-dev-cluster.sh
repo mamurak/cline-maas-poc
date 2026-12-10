@@ -56,6 +56,12 @@ operators/rhbk.yaml|subscription.operators.coreos.com|rhbk-operator|keycloak
 operators/opentelemetry.yaml|namespace|openshift-opentelemetry-operator|
 operators/opentelemetry.yaml|operatorgroup|-|openshift-opentelemetry-operator
 operators/opentelemetry.yaml|subscription.operators.coreos.com|opentelemetry-product|openshift-opentelemetry-operator
+operators/loki.yaml|namespace|openshift-operators-redhat|
+operators/loki.yaml|operatorgroup|-|openshift-operators-redhat
+operators/loki.yaml|subscription.operators.coreos.com|loki-operator|openshift-operators-redhat
+operators/tempo.yaml|namespace|openshift-tempo-operator|
+operators/tempo.yaml|operatorgroup|-|openshift-tempo-operator
+operators/tempo.yaml|subscription.operators.coreos.com|tempo-product|openshift-tempo-operator
 gpu/nodefeaturediscovery.yaml|nodefeaturediscovery|nfd-instance|openshift-nfd
 gpu/clusterpolicy.yaml|clusterpolicy.nvidia.com|gpu-cluster-policy|
 storage/storagecluster.yaml|storagecluster|ocs-storagecluster|openshift-storage
@@ -81,6 +87,10 @@ maas/postgres.yaml|persistentvolumeclaim|postgres-data|redhat-ods-applications
 maas/postgres.yaml|service|postgres|redhat-ods-applications
 maas/postgres.yaml|deployment|postgres|redhat-ods-applications
 monitoring/cluster-monitoring-config.yaml|configmap|cluster-monitoring-config|openshift-monitoring
+monitoring/usage-logging.yaml|objectbucketclaim.objectbucket.io|loki-usage|redhat-ods-monitoring
+monitoring/usage-logging.yaml|lokistack.loki.grafana.com|usage|redhat-ods-monitoring
+monitoring/tracing.yaml|clusterrole.rbac.authorization.k8s.io|rhoai-traces-writer|
+monitoring/tracing.yaml|clusterrolebinding.rbac.authorization.k8s.io|rhoai-traces-writer|
 rhoai/odh-dashboard-config.yaml|odhdashboardconfig|odh-dashboard-config|redhat-ods-applications
 EOF
 
@@ -169,6 +179,10 @@ def clean(obj):
             spec.pop(k, None)
     if obj.get("kind") == "PersistentVolumeClaim":
         spec.pop("volumeName", None)
+    if obj.get("kind") == "ObjectBucketClaim":
+        # Generated bucket name and binding, filled in by the provisioner.
+        for k in ("bucketName", "objectBucketName"):
+            spec.pop(k, None)
     if obj.get("kind") == "Deployment":
         (spec.get("template", {}).get("metadata", {}).get("annotations") or {}).pop("kubectl.kubernetes.io/restartedAt", None)
     order = ["apiVersion", "kind", "metadata", "spec"]
