@@ -115,8 +115,8 @@ guide [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) (
 On 10 December 2026 `manifests/04-models/l40s/gemma-4-31b` was applied unchanged; the results
 are in [the stage 04 README](../../manifests/04-models/README.md#observed-on-the-development-cluster).
 For the test, a temporary MaaS authorization policy and subscription for all authenticated users
-were created by hand (not exported, not part of this repository). Stage 05 replaces them with
-subscriptions per group.
+were created by hand (not exported, not part of this repository). They were removed on
+11 December 2026, after stage 05 was applied.
 
 The MaaS API key cleanup CronJob in `redhat-ai-gateway-infra` failed its first run, which
 started before `maas-api` was ready. The next scheduled run succeeded. No action is needed.
@@ -243,7 +243,8 @@ stand-in:
    The OAuth server pods were replaced in about one minute. With `mappingMethod: claim`, user
    names must be unique across both providers.
 3. **Groups by hand** instead of group sync (`identity/groups.yaml`), with the placeholder names
-   of stages 02 and 05.
+   of stages 02 and 05. The Keycloak user `admin` is also in `admins`, so that the cluster
+   administrator keeps model access.
 4. **Stage 02 `auth/`** and **stage 05 `l40s/`** applied unchanged. The results are in the READMEs
    of [stage 02](../../manifests/02-identity/README.md#observed-on-the-development-cluster) and
    [stage 05](../../manifests/05-subscriptions/README.md#observed-on-the-development-cluster).

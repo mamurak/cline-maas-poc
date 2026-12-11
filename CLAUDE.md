@@ -61,6 +61,8 @@ the PowerShell samples in a container), `terraform`, `ansible-lint`.
 | --- | --- | --- |
 | `manifests/<NN>-<stage>/` | Kustomize directories, numbered in apply order (00 operators to 09 guardrails) | `04-models` and `05-subscriptions` drafted, `02-identity` partly, others planned |
 | `samples/code-transformation/` | Synthetic legacy scripts (PowerShell, netsh, Bash) for the code transformation use case, with briefs and review criteria | drafted |
+| `samples/network-troubleshooting/` | Synthetic network log generator, HEC loader Job and troubleshooting scenarios with answer key | drafted |
+| `dev/` | Test fixtures for development clusters only, not applied to the target (`dev/splunk/`: Splunk with the MCP Server app) | tested on dev cluster |
 | `reference/dev-cluster/` | Cleaned export of the development cluster configuration, for reference only (not applied) | exported 9 Dec |
 | `hack/` | Repository tooling (git hooks and installer, read-only dev cluster export) | done |
 | `scripts/` | Read-only prerequisite checks, usage export, showback | planned |

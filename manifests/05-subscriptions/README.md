@@ -72,10 +72,15 @@ token against `https://maas.example.com/maas-api/v1/api-keys`):
    subscription.
 3. Send a chat completion. Expected: HTTP 200, and the usage log shows the user, the groups and
    the subscription.
-4. A user in none of the groups. Expected: no subscription can be selected, so creating an API
-   key fails. To test.
-5. Exceed a limit, for example with a temporary subscription with a small limit. Expected:
-   HTTP 429 until the window ends. To test.
+4. A user in none of the groups. Expected: creating an API key fails with `invalid_subscription`
+   ("Unable to resolve a subscription for this API key"), and a request with the user's
+   OpenShift token returns HTTP 403 ("no matching subscription found for user").
+5. Exceed a limit, for example with a temporary subscription with a small limit owned by one test
+   user and a higher priority. Expected: HTTP 429 until the window ends.
+
+Tokens are counted when a response completes, and a request is refused only once the counter is
+over the limit. A user can therefore exceed a limit by the tokens of one request; with a coding
+agent, one request can be tens of thousands of tokens.
 
 ## Observed on the development cluster
 
@@ -87,5 +92,8 @@ hand (see the development cluster reference):
 - API keys created by `maas-admin`, `user-a1` and `user-b1` were bound to `admins`, `team-a` and
   `team-b`. Each key listed the model and completed a chat request.
 - The usage logs showed each request with the user, the groups and the subscription.
-- A user in no group could still create a key, because a temporary subscription for all
-  authenticated users (not part of this repository) was still in place. Test 4 is still open.
+- The temporary access policy and subscription for all authenticated users, used to test the
+  model before this stage, were then removed. A user in no group got the results of test 4.
+- Test 5 with a temporary subscription of 100 tokens per minute: two requests of 52 tokens each
+  returned HTTP 200, all further requests HTTP 429. The temporary subscription was removed
+  afterwards.
