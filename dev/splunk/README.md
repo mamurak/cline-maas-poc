@@ -124,26 +124,51 @@ searches the **last 6 hours** unless the client passes `earliest_time` or the qu
 
 ## Connect Cline
 
-**To test** in Dev Spaces. Add the server in Cline's MCP settings
-(`cline_mcp_settings.json`). Cline supports streamable HTTP directly, so `mcp-remote` is not
-needed. Expected result: Cline lists the `splunk_*` tools and can run `splunk_run_query`.
+Tested on 11 December 2026 in a Dev Spaces workspace (Universal Developer Image) with the Cline
+extension 4.1.22 and the Cline CLI 3.0.76, provider `openai-compatible` with Gemma 4 31B
+through MaaS. Cline supports streamable HTTP directly, so `mcp-remote` is not needed.
+
+Recent Cline versions keep their settings in `~/.cline/data/settings/`, shared by the
+extension and the CLI. In the workspace terminal, add the server with the CLI (it writes
+`cline_mcp_settings.json`):
+
+```bash
+read -rs SPLUNK_MCP_TOKEN   # paste the MCP token, it is not echoed
+cline mcp add splunk "https://<route-host>/en-US/splunkd/__raw/services/mcp" \
+  --transport streamableHttp --header "Authorization: Bearer $SPLUNK_MCP_TOKEN" --yes
+cline config mcp            # lists: splunk [streamableHttp]
+```
+
+Resulting `~/.cline/data/settings/cline_mcp_settings.json`:
 
 ```json
 {
   "mcpServers": {
     "splunk": {
-      "type": "streamableHttp",
-      "url": "https://<route-host>/en-US/splunkd/__raw/services/mcp",
-      "headers": {
-        "Authorization": "Bearer <MCP token>"
-      },
-      "timeout": 120,
-      "disabled": false,
-      "autoApprove": []
+      "transport": {
+        "type": "streamableHttp",
+        "url": "https://<route-host>/en-US/splunkd/__raw/services/mcp",
+        "headers": {
+          "Authorization": "Bearer <MCP token>"
+        }
+      }
     }
   }
 }
 ```
+
+Cline names the tools `splunk__<tool>`, for example `splunk__splunk_run_query`. Test from the
+terminal without the IDE (uses the provider already configured in Cline; `-k` would overwrite
+the saved API key, so leave it out):
+
+```bash
+mkdir -p /tmp/splunk-test && cd /tmp/splunk-test
+cline -P openai-compatible -m <model-id> \
+  "Use only the Splunk MCP tools. Which indexes and sourcetypes contain data, and for which time range?"
+```
+
+In the IDE, the server shows up under MCP Servers in the Cline panel (**to test**: expected to
+show `splunk` connected with 23 tools).
 
 Inside the cluster you can use the Splunk Web service URL instead of the Route. Do not use the
 8089 endpoint from Cline unless the workspace trusts Splunk's certificate; turning off
@@ -169,6 +194,18 @@ oc wait --for=condition=complete job/netops-sample-load -n splunk --timeout=10m
   instance, delete the StatefulSet and its PVCs and deploy again.
 - Splunk Web shows a warning about an empty `allowedDomainList` for email alerts. It does not
   matter here.
+- **Cline CLI: run one task at a time per user.** Several `cline` processes started in
+  parallel in the same workspace (same `~/.cline/data`) hung at 100 to 200 % CPU without
+  sending a single model request. One after another they work.
+- **Dev Spaces stops idle workspaces** (`secondsOfInactivityBeforeIdling`, 1800 s here).
+  Terminal sessions opened with `oc exec` do not count as activity, so a long headless test
+  run is stopped after 30 minutes without IDE activity, and `/tmp` is lost. Write results to
+  the home directory (persistent) and keep the IDE open, or split the run.
+- **Large search results.** `splunk_run_query` returns up to 10,000 rows by default. A broad
+  query over raw events can return more than 1 MB of text. Cline cuts tool results down
+  before they reach the model, so the context does not overflow, but the model only sees
+  part of the data. Lower the default row limit in the app's guardrails (Server settings,
+  `default_row_limit`) if models tend to search raw events.
 
 ## Clean up
 

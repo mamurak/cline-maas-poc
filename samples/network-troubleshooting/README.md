@@ -42,16 +42,18 @@ The output is deterministic for a given `--seed` and `--end`.
 ### Reload
 
 Loading again adds a second copy. The scenarios are relative to load time, so reload when the
-data gets old (the "ongoing" incidents are only ongoing right after loading). Empty the index
-first. Deleting needs the `can_delete` role, which admin does not have by default:
+data gets old: the "ongoing" incidents and phrases like "the last few hours" only match
+right after loading. Remove and recreate the index first. (`| delete` only hides events: the
+index statistics, which the MCP tool `splunk_get_indexes` reports, still count them.)
 
 ```bash
 export SPLUNK_PW=$(oc get secret splunk-credentials -n splunk -o jsonpath='{.data.admin-password}' | base64 -d)
 SPL() { oc exec -n splunk splunk-0 -- curl -sk -u "admin:$SPLUNK_PW" "$@"; }
-SPL https://localhost:8089/services/authentication/users/admin -d roles=admin -d roles=can_delete
-SPL https://localhost:8089/services/search/jobs -d exec_mode=oneshot \
-  --data-urlencode 'search=search index=netops earliest=0 | delete'
-SPL https://localhost:8089/services/authentication/users/admin -d roles=admin
+NS=https://localhost:8089/servicesNS/nobody/system/data/indexes
+SPL -X DELETE "$NS/netops"
+# Wait until the index is gone (HTTP 404), then create it again.
+until [ "$(SPL -o /dev/null -w '%{http_code}' "$NS/netops")" = 404 ]; do sleep 5; done
+SPL "$NS" -d name=netops -d maxTotalDataSizeMB=5000 -d frozenTimePeriodInSecs=2592000
 oc delete job netops-sample-load -n splunk
 oc apply -k samples/network-troubleshooting
 ```

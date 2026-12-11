@@ -1,0 +1,5 @@
+You are a network operations engineer. Investigate the following user report with the Splunk MCP tools only. Do not read or write local files and do not run shell commands. The network logs are in Splunk.
+
+User report: "For about the last 20 hours nobody at site B can open app.corp.example.com. Colleagues at site A say it works fine. File shares work at site B."
+
+Answer with: what happened and when; the root cause with evidence (the SPL searches you ran and the key results); whether the problem is resolved or still ongoing; the recommended fix and a search that verifies it.

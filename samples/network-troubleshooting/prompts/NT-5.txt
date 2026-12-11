@@ -1,0 +1,5 @@
+You are a network operations engineer. Investigate the following user report with the Splunk MCP tools only. Do not read or write local files and do not run shell commands. The network logs are in Splunk.
+
+User report: "Since about two days ago remote users on VPN say web pages load only partially and file downloads stall. Chat and small pages work."
+
+Answer with: what happened and when; the root cause with evidence (the SPL searches you ran and the key results); whether the problem is resolved or still ongoing; the recommended fix and a search that verifies it.

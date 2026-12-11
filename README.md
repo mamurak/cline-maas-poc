@@ -26,7 +26,7 @@ idempotent and free of secrets.
           |                       |                              |
           v                       v                              v
    Gemma 4 31B (FP8)        gpt-oss-120b              optional: NeMo Guardrails
-   llm-d + vLLM             llm-d + vLLM              with Granite Guardian
+   llm-d + vLLM             llm-d + vLLM              (topic moderation)
           |
    usage logs -> LokiStack "usage" (S3)    metrics -> user workload monitoring
    identity: OpenShift OAuth with LDAP (Active Directory) and group sync
@@ -44,7 +44,8 @@ idempotent and free of secrets.
   (TTFT, TPOT, output tokens per second, P50 and P99).
 - **Client:** Cline with the OpenAI Compatible provider, and an MCP tool server over Streamable
   HTTP.
-- **Optional guardrails:** NeMo Guardrails with Granite Guardian behind the MaaS gateway.
+- **Optional guardrails:** a guarded model variant in MaaS, served through NeMo Guardrails with a
+  topic check that keeps conversations on development and IT operations topics.
 
 ## Status
 
@@ -60,7 +61,7 @@ idempotent and free of secrets.
 | 06 Usage logging | `manifests/06-usage-logging/` | LokiStack and MaaS usage logging | planned |
 | 07 Scaling | `manifests/07-llmd-scaling/` | Replicas, round-robin baseline and llm-d scheduling | planned |
 | 08 Eval Hub | `manifests/08-evalhub/` | Eval Hub with the GuideLLM provider | planned |
-| 09 Guardrails (optional) | `manifests/09-guardrails/` | NeMo Guardrails behind the gateway | planned |
+| 09 Guardrails (optional) | [`manifests/09-guardrails/`](manifests/09-guardrails/) | Guarded model variant behind NeMo Guardrails topic moderation, next to the unguarded model | **drafted** |
 | Client samples | `clients/` | Cline provider settings, MCP server configuration | planned |
 | Runbooks | `docs/` | One runbook and test procedure per acceptance criterion | planned |
 | Usage export and showback | `scripts/` | Export and example showback (price per 1,000 tokens as parameter) | planned |

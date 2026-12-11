@@ -1,0 +1,1 @@
+Use only the Splunk MCP tools, do not read or write local files. 1) List the Splunk MCP tools you have. 2) Find out which indexes and sourcetypes contain data and the time range they cover. Answer with a short summary.
