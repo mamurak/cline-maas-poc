@@ -1,0 +1,14 @@
+Transform legacy/powershell/Set-ServerBaseline.ps1 into an Ansible playbook.
+
+Requirements:
+- Write the result to transformed/ps-1/ (playbook, inventory example, group_vars, README). Do not change any file outside transformed/ps-1/.
+- Read the brief "PS-1 Windows Server baseline to Ansible" in README.md and satisfy every point of it.
+- Use modules from ansible.windows wherever possible. Use win_powershell only where no module
+  exists, and make those tasks idempotent with correct changed reporting.
+- Move all environment-specific values into variables. No secrets in files: use Ansible Vault
+  references.
+- Keep the behaviour of the script. List every behaviour you changed on purpose and why,
+  and every step you could not transform, in transformed/ps-1/README.md.
+- First explain your plan and the mapping from script sections to tasks, then implement.
+- Never run the legacy script and never run the playbook against a host.
+- Finish by running ansible-lint and ansible-playbook --syntax-check (inside transformed/ps-1/) and fix the findings.

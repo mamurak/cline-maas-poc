@@ -1,0 +1,15 @@
+Transform legacy/bash/report-access-logs.sh into a Python program.
+
+Requirements:
+- Write the result to transformed/sh-3/ (package or script, tests/, README). Do not change any file outside transformed/sh-3/.
+- Read the brief "SH-3 Access log report to Python" in README.md and satisfy every point of it.
+- Standard library only for the program; pytest for the tests.
+- The output for legacy/bash/data/access.log and date 2026-12-08 must match
+  legacy/bash/data/expected-2026-12-08/summary.txt and hourly.csv. Run your program against that
+  input, write to a temporary directory, and compare the files. Explain any difference.
+- Mail sending becomes a pluggable notifier; the default must not send anything.
+- Keep the behaviour of the script. List every behaviour you changed on purpose and why in
+  transformed/sh-3/README.md.
+- First explain your plan and the mapping from script sections to functions, then implement.
+- Do not run the legacy bash script (it tries to send mail).
+- Finish by running ruff check and pytest (inside transformed/sh-3/) and fix the findings.

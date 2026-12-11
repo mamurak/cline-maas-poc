@@ -1,0 +1,14 @@
+Review feedback on transformed/ps-1/ (the Ansible transformation of legacy/powershell/Set-ServerBaseline.ps1). Fix every finding.
+Check module options with ansible-doc (for example: ansible-doc ansible.windows.win_eventlog) before you change a task.
+
+1. ansible-lint fails (yaml[line-length] in group_vars/all.yml), but the README says the checks passed. Fix it and only state results you actually observed.
+2. "Set event log sizes": win_eventlog has no option max_size. Use the option documented by ansible-doc.
+3. "Set power plan": community.windows.win_power_plan name expects a plan name. The script uses a GUID; use the guid option.
+4. "Create cleanup scheduled task": random_delay is a trigger sub-option in ISO 8601 duration format, not a task option; remove it or move it. The action wraps powershell.exe twice because baseline_cleanup_task.command already contains "powershell.exe -NoProfile -Command"; keep only the script block in the variable and quote it correctly.
+5. "Configure NTP servers": win_powershell does not read a returned hashtable; it reports changed=true by default. Set $Ansible.Changed explicitly. The check compares the whole space-separated string with the output of w32tm /query /peers, which lists one peer per line, so it never matches. Compare the configured peer list properly (for example HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters NtpServer) so a second run reports no change. Restart W32Time through a handler.
+6. "Configure page file": the script disables AutomaticManagedPagefile first. Set automatic: false (see ansible-doc community.windows.win_pagefile) and set the drive explicitly.
+7. Reboot: page file and SCHANNEL protocol changes only take effect after a reboot. Register those tasks and reboot once at the end if any of them, or a feature, changed or requires a reboot. Make the reboot behaviour controllable with a variable (for example baseline_allow_reboot: true).
+8. inventory.ini contains ansible_password and disables certificate validation. Move connection credentials to group_vars with a vault reference (for example ansible_password: "{{ vault_windows_admin_password }}") and show how to create the vault file in the README. Make certificate validation a variable that defaults to validate.
+9. The README must list the deliberate changes (log file removed, unconditional reboot replaced, delete-and-recreate of the task replaced) and the steps that use win_powershell, and say that the playbook was not run against a Windows host.
+
+Rules: only change files in transformed/ps-1/. Finish by running ansible-lint and ansible-playbook -i inventory.ini --syntax-check playbook.yml inside transformed/ps-1/, and include their real output in your final message.

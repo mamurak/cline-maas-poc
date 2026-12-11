@@ -16,7 +16,8 @@ sample per target language. The code in the sample folders was written by Cline,
 - Model: Gemma 4 31B (FP8) through the MaaS endpoint, using the OpenAI Compatible provider and
   a personal API key.
 - Prompts: the template in [`../README.md`](../README.md#running-a-transformation-with-cline),
-  extended with "read the brief for this sample and satisfy every point of it".
+  extended with "read the brief for this sample and satisfy every point of it". All prompts,
+  including the review follow-ups, are in [`prompts/`](prompts/).
 - Review: each result was reviewed against its brief and the review criteria in
   [`../README.md`](../README.md#review-criteria). Review findings went back to Cline as new
   tasks, the way a developer would iterate. PS-1 and SH-3 took three rounds, SH-2 took two.

@@ -1,0 +1,12 @@
+Transform legacy/bash/provision-openshift-projects.sh (with legacy/bash/projects.csv) into Terraform.
+
+Requirements:
+- Write the result to transformed/sh-2/ (Terraform configuration, a copy or variable form of the project data, terraform.tfvars.example, README). Do not change any file outside transformed/sh-2/.
+- Read the brief "SH-2 OpenShift projects to Terraform or Ansible" in README.md and satisfy every point of it, including the statement about the quota bug.
+- Use the hashicorp/kubernetes provider resources with for_each, driven by the CSV (csvdecode) or a variable.
+- Move all environment-specific values into variables. No credentials in files: the provider reads its configuration from a kubeconfig path variable or the environment.
+- Keep the behaviour of the script. List every behaviour you changed on purpose and why,
+  and every step you could not transform, in transformed/sh-2/README.md.
+- First explain your plan and the mapping from script sections to resources, then implement.
+- Never run the legacy script, never run terraform plan or apply, never contact a cluster.
+- Finish by running terraform fmt, terraform init -backend=false and terraform validate (inside transformed/sh-2/) and fix the findings.

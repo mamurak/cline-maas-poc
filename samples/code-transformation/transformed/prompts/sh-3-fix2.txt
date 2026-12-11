@@ -1,0 +1,14 @@
+Second review of transformed/sh-3/. The output now matches the reference. One defect remains:
+
+1. tests/test_comparison.py hard-codes absolute paths of this workspace
+   (/projects/cline-maas-poc/...) and runs "python3". The tests must work in any clone of the
+   repository. Derive the paths from the test file location (Path(__file__).resolve()), run the
+   program with sys.executable, and write the output to pytest's tmp_path instead of /tmp.
+2. Add a pytest test that a malformed line for the report date is counted and reported on stderr,
+   using a small temporary log directory with two real lines from legacy/bash/data/access.log and one
+   broken line.
+3. In the README, describe how to run the tests from the repository root and from transformed/sh-3/.
+
+Rules: only change files in transformed/sh-3/. Finish with ruff check and pytest, run both from
+transformed/sh-3/ and pytest also from the repository root (pytest samples/code-transformation/transformed/sh-3),
+and include the real output in your final message.

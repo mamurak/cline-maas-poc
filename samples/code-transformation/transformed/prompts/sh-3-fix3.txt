@@ -1,0 +1,13 @@
+Third review of transformed/sh-3/. Running the tests from the repository root fails:
+
+  cd /projects/cline-maas-poc && python -m pytest samples/code-transformation/transformed/sh-3
+  ModuleNotFoundError: No module named 'report_access_logs' (tests/test_parser.py, tests/test_stats.py)
+
+Fix it with a pytest configuration in transformed/sh-3/ (for example a pyproject.toml with
+[tool.pytest.ini_options] pythonpath = ["."] and testpaths = ["tests"]), so that pytest works both from
+transformed/sh-3/ and from the repository root without setting PYTHONPATH. Keep ruff passing.
+
+Rules: only change files in transformed/sh-3/. Run, and paste the real last lines of:
+  cd /projects/cline-maas-poc/samples/code-transformation/transformed/sh-3 && ruff check . && python -m pytest -q
+  cd /projects/cline-maas-poc && python -m pytest -q samples/code-transformation/transformed/sh-3
+Only claim success if both pytest runs pass.

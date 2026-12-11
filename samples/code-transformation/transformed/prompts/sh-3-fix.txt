@@ -1,0 +1,19 @@
+Review feedback on transformed/sh-3/ (the Python transformation of legacy/bash/report-access-logs.sh). Fix it.
+
+Findings from the review:
+1. Running the program on the real sample prints "no requests for 2026-12-08":
+   PYTHONPATH=transformed/sh-3 python3 -m report_access_logs.main legacy/bash/data 2026-12-08 --outdir /tmp/sh3-out
+   The regex in parser.py does not match legacy/bash/data/access.log. The lines are in combined
+   log format with referrer and user agent before the response time, for example:
+   198.51.100.6 - - [08/Dec/2026:00:28:44 +0100] "GET /reports/daily HTTP/1.1" 200 18728 "-" "Mozilla/5.0 (X11; Linux x86_64)" 13
+   Look at the awk fields the legacy script uses ($1, $4, $7, $9, $NF) and parse the same fields.
+2. The unit tests use a synthetic line format that does not occur in the sample. Use real lines
+   from legacy/bash/data/access.log in the tests, including one malformed line.
+3. Malformed lines are counted but the count is never reported. Report it (stderr or summary
+   footer, and say which in the README) without changing summary.txt for the sample if it has none.
+4. The required comparison was never run. Run the program on the sample and compare with
+   legacy/bash/data/expected-2026-12-08/summary.txt and hourly.csv using diff. Both must match
+   exactly. Add a pytest test that does this comparison.
+
+Rules: only change files in transformed/sh-3/. Do not run the legacy script. Finish with ruff check,
+pytest and the diff against the expected files, and include the diff result in your final message.

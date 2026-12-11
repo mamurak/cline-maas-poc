@@ -1,0 +1,19 @@
+Review feedback on transformed/sh-2/ (the Terraform transformation of legacy/bash/provision-openshift-projects.sh).
+
+The configuration is good. One point of the brief is missing, plus two small items:
+1. The brief asks you to note the difference between an OpenShift project created with oc new-project
+   and a plain namespace created by kubernetes_namespace_v1: oc new-project goes through the project
+   request and the cluster's project template (which may add default objects such as quotas, limit
+   ranges or network policies) and makes the requesting user admin of the project; a namespace created
+   through the API does neither. Add a section to transformed/sh-2/README.md that explains this, how
+   display name and description are set here (annotations), and what a platform team should check
+   (for example a customised project template that would now not be applied, or would conflict).
+2. The README says "All steps from the original script have been transformed". The "oc whoami" login
+   check and the "sleep 3" have no equivalent; mention them as intentionally dropped and why.
+3. Add a short note that the role bindings get new names (group-binding, ops-binding) compared with the
+   ones oc adm policy creates, so existing bindings created by the script are not adopted and must be
+   imported or removed.
+
+Rules: only change files in transformed/sh-2/. Do not contact a cluster and do not run terraform plan or
+apply. Finish with terraform fmt -check and terraform validate inside transformed/sh-2/ and include the
+real output in your final message.

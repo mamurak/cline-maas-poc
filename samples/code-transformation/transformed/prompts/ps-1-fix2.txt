@@ -1,0 +1,17 @@
+Second review of transformed/ps-1/. Two defects remain. Fix them.
+
+1. group_vars/all.yml, baseline_cleanup_task.command: the PowerShell automatic variable $_ was
+   expanded by the shell when the file was written. The file now contains
+   "Where-Object { /home/user/.npm-global/bin/cline.LastWriteTime ... }" instead of
+   "Where-Object { $_.LastWriteTime ... }". Restore $_ exactly. Write the file with the editor tool,
+   not with a shell heredoc or echo, and read it back afterwards to confirm the content.
+2. "Set event log sizes": ansible-doc ansible.windows.win_eventlog says maximum_size must be given with
+   a unit (KB, MB or GB) and be divisible by 64KB. The variables hold plain byte counts. Change them to
+   1GB, 256MB and 256MB (same sizes as the legacy script) and fix the comment.
+3. README, Ansible Vault section: group_vars/all.yml already exists. Tell the reader to put the
+   encrypted vault_windows_admin_password in a separate file (for example group_vars/all/vault.yml with
+   group_vars/all/main.yml, or an extra vars file) and move files accordingly if you choose that layout.
+
+Rules: only change files in transformed/ps-1/. Finish with ansible-lint and
+ansible-playbook -i inventory.ini --syntax-check playbook.yml inside transformed/ps-1/, run
+grep -rn "home/user" . and show that it finds nothing, and include the real output in your final message.
