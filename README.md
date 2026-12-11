@@ -53,10 +53,10 @@ idempotent and free of secrets.
 | Prerequisite checks | `scripts/` | Read-only `oc` checks against the prerequisites | planned |
 | 00 Operators | `manifests/00-operators/` | Operator subscriptions | planned |
 | 01 OpenShift AI | `manifests/01-rhoai/` | GitOps chart values, DSCInitialization, DataScienceCluster | planned |
-| 02 Identity | `manifests/02-identity/` | LDAP identity provider, group sync CronJob | planned |
+| 02 Identity | [`manifests/02-identity/`](manifests/02-identity/) | LDAP identity provider, group sync CronJob, OpenShift AI dashboard access | dashboard access **drafted**, LDAP planned |
 | 03 Gateway and MaaS | `manifests/03-gateway-maas/` | Gateway, Connectivity Link, MaaS with PostgreSQL | planned |
 | 04 Models | [`manifests/04-models/`](manifests/04-models/) | LLMInferenceService and MaaSModelRef for H200 and L40S | **drafted** |
-| 05 Subscriptions | `manifests/05-subscriptions/` | Subscriptions and token limits | planned |
+| 05 Subscriptions | [`manifests/05-subscriptions/`](manifests/05-subscriptions/) | Access policy, subscriptions and token limits per group | **drafted** |
 | 06 Usage logging | `manifests/06-usage-logging/` | LokiStack and MaaS usage logging | planned |
 | 07 Scaling | `manifests/07-llmd-scaling/` | Replicas, round-robin baseline and llm-d scheduling | planned |
 | 08 Eval Hub | `manifests/08-evalhub/` | Eval Hub with the GuideLLM provider | planned |

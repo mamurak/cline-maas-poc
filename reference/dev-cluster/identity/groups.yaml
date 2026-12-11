@@ -1,0 +1,31 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: user.openshift.io/v1
+kind: Group
+metadata:
+  name: rhoai-admins
+users:
+- maas-admin
+---
+apiVersion: user.openshift.io/v1
+kind: Group
+metadata:
+  name: admins
+users:
+- maas-admin
+---
+apiVersion: user.openshift.io/v1
+kind: Group
+metadata:
+  name: team-a
+users:
+- user-a1
+- user-a2
+---
+apiVersion: user.openshift.io/v1
+kind: Group
+metadata:
+  name: team-b
+users:
+- user-b1

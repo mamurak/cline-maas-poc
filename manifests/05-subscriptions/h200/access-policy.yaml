@@ -1,0 +1,22 @@
+# Who may call which model. A user needs a matching access policy AND a subscription.
+# Several policies can reference the same model; matching any one of them grants access.
+# Keep the model order (Gemma first, gpt-oss second): the l40s overlay patches by position.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: coding-assistant-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Coding assistant models"
+spec:
+  modelRefs:
+    - name: gemma-4-31b
+      namespace: maas-models
+    - name: gpt-oss-120b
+      namespace: maas-models
+  subjects:
+    groups:
+      - name: admins
+      - name: team-a
+      - name: team-b
+    users: []

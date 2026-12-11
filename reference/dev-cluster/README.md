@@ -26,8 +26,8 @@ ImageDigestMirrorSet), has no H200 GPUs and no Active Directory, and runs Dev Sp
 | `gpu/` | NodeFeatureDiscovery instance, NVIDIA ClusterPolicy |
 | `storage/` | OpenShift Data Foundation StorageCluster (Ceph RBD, CephFS, Multicloud Object Gateway for S3) |
 | `devspaces/` | CheCluster |
-| `identity/` | Red Hat build of Keycloak instance and realm, OAuth identity provider (stand-in for LDAP) |
-| `rhoai/` | DSCInitialization, DataScienceCluster, dashboard configuration (`modelAsService: true`) |
+| `identity/` | Red Hat build of Keycloak instance and realm; OAuth with the Keycloak and htpasswd identity providers; groups (stand-in for LDAP and group sync) |
+| `rhoai/` | DSCInitialization, DataScienceCluster, dashboard configuration (`modelAsService: true`), dashboard access (`Auth`) |
 | `monitoring/` | `cluster-monitoring-config` with user workload monitoring enabled; ObjectBucketClaim and LokiStack `usage` for MaaS usage logging (`usage-logging.yaml`); trace writer RBAC workaround (`tracing.yaml`) |
 | `maas/kuadrant.yaml` | Kuadrant instance, Authorino with the TLS listener, the annotated Authorino Service |
 | `maas/gateway.yaml` | GatewayClass `openshift-default`, gateway proxy resource options, Gateway `maas-default-gateway` |
@@ -70,9 +70,11 @@ Not exported:
 - **MaaS usage logging.** It is off by default (`Config.spec.usageLogging: false`).
 - **Leader Worker Set.** The operator is installed but has no `LeaderWorkerSetOperator` instance,
   so the LeaderWorkerSet API is not available. Only multi-node deployments need it.
-- **Identity on the development cluster.** It uses Keycloak over OpenID Connect instead of
-  LDAP. The realm allows any redirect URI and direct access grants, which is acceptable only for
-  a development cluster. The Keycloak groups are not synchronised to OpenShift groups.
+- **Identity on the development cluster.** It has no directory, so it does not use LDAP. Test
+  users log in through htpasswd (see below); the cluster administrator uses Keycloak over OpenID
+  Connect. The realm
+  allows any redirect URI and direct access grants, which is acceptable only for a development
+  cluster. The Keycloak groups are not synchronised to OpenShift groups.
 - **User workload monitoring.** Enabled with `cluster-monitoring-config`
   (`enableUserWorkload: true`). The OpenShift AI monitoring stack below does not depend on it.
 
@@ -219,3 +221,31 @@ Observations:
   rolling update stalls: `maxUnavailable` of 25% rounds down to 0, and the new pod waits for
   GPUs. On the development cluster the model was scaled to one replica, changed, and scaled
   back to two; one replica served throughout.
+
+## Setting up user access on the development cluster
+
+The target environment uses LDAP with group sync (stage 02). The development cluster has no
+directory, so on 11 December 2026 user access was set up with an htpasswd identity provider as a
+stand-in:
+
+1. **htpasswd Secret:** five test users (`maas-admin`, `user-a1`, `user-a2`, `user-b1`, and
+   `user-c1` in no group) with bcrypt hashes, stored as Secret `htpasswd-users` (key `htpasswd`)
+   in `openshift-config`. The passwords are not part of this repository.
+2. **Identity provider:** appended to the existing Keycloak provider (`identity/oauth.yaml`),
+   once, so that Keycloak stays in place:
+
+   ```bash
+   oc patch oauth cluster --type json -p '[{"op":"add","path":"/spec/identityProviders/-",
+     "value":{"name":"htpasswd","mappingMethod":"claim","type":"HTPasswd",
+     "htpasswd":{"fileData":{"name":"htpasswd-users"}}}}]'
+   ```
+
+   The OAuth server pods were replaced in about one minute. With `mappingMethod: claim`, user
+   names must be unique across both providers.
+3. **Groups by hand** instead of group sync (`identity/groups.yaml`), with the placeholder names
+   of stages 02 and 05.
+4. **Stage 02 `auth/`** and **stage 05 `l40s/`** applied unchanged. The results are in the READMEs
+   of [stage 02](../../manifests/02-identity/README.md#observed-on-the-development-cluster) and
+   [stage 05](../../manifests/05-subscriptions/README.md#observed-on-the-development-cluster).
+
+Each test user logged in with `oc` and showed the expected groups.

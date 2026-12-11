@@ -1,0 +1,15 @@
+# Exported from the development cluster by hack/export-dev-cluster.sh. Reference only:
+# cleaned of status, generated metadata, domains and secrets. Not a stage manifest.
+---
+apiVersion: services.platform.opendatahub.io/v1alpha1
+kind: Auth
+metadata:
+  name: auth
+spec:
+  adminGroups:
+  - rhoai-admins
+  allowedGroups:
+  - rhoai-admins
+  - admins
+  - team-a
+  - team-b

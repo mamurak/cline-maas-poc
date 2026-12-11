@@ -1,0 +1,20 @@
+# OpenShift AI dashboard access. The operator creates this object with adminGroups
+# [rhods-admins] and allowedGroups [system:authenticated]; applying this file replaces both lists.
+#
+# The names are OpenShift groups, synced from the directory (LDAP group sync). Replace the
+# placeholders with your group names.
+#
+# allowedGroups: users need the dashboard to create and revoke their MaaS API keys, so every
+# group with a MaaS subscription is listed. Use system:authenticated to admit all users.
+apiVersion: services.platform.opendatahub.io/v1alpha1
+kind: Auth
+metadata:
+  name: auth
+spec:
+  adminGroups:
+    - rhoai-admins
+  allowedGroups:
+    - rhoai-admins
+    - admins
+    - team-a
+    - team-b

@@ -59,7 +59,7 @@ the PowerShell samples in a container), `terraform`, `ansible-lint`.
 
 | Path | Content | Status |
 | --- | --- | --- |
-| `manifests/<NN>-<stage>/` | Kustomize directories, numbered in apply order (00 operators to 09 guardrails) | `04-models` drafted, others planned |
+| `manifests/<NN>-<stage>/` | Kustomize directories, numbered in apply order (00 operators to 09 guardrails) | `04-models` and `05-subscriptions` drafted, `02-identity` partly, others planned |
 | `samples/code-transformation/` | Synthetic legacy scripts (PowerShell, netsh, Bash) for the code transformation use case, with briefs and review criteria | drafted |
 | `reference/dev-cluster/` | Cleaned export of the development cluster configuration, for reference only (not applied) | exported 9 Dec |
 | `hack/` | Repository tooling (git hooks and installer, read-only dev cluster export) | done |

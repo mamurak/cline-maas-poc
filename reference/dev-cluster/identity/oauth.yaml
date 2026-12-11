@@ -23,3 +23,9 @@ spec:
       extraScopes: []
       issuer: https://sso.apps.example.com/realms/sso
     type: OpenID
+  - htpasswd:
+      fileData:
+        name: htpasswd-users
+    mappingMethod: claim
+    name: htpasswd
+    type: HTPasswd

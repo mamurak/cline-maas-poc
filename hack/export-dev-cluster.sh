@@ -69,6 +69,10 @@ devspaces/checluster.yaml|checluster|devspaces|openshift-operators
 identity/keycloak.yaml|keycloak|keycloak|keycloak
 identity/keycloak.yaml|keycloakrealmimport|sso|keycloak
 identity/oauth.yaml|oauth.config.openshift.io|cluster|
+identity/groups.yaml|group.user.openshift.io|rhoai-admins|
+identity/groups.yaml|group.user.openshift.io|admins|
+identity/groups.yaml|group.user.openshift.io|team-a|
+identity/groups.yaml|group.user.openshift.io|team-b|
 rhoai/dscinitialization.yaml|dscinitialization|default-dsci|
 rhoai/datasciencecluster.yaml|datasciencecluster|default-dsc|
 maas/operator-created.yaml|config.maas.opendatahub.io|default|
@@ -92,6 +96,7 @@ monitoring/usage-logging.yaml|lokistack.loki.grafana.com|usage|redhat-ods-monito
 monitoring/tracing.yaml|clusterrole.rbac.authorization.k8s.io|rhoai-traces-writer|
 monitoring/tracing.yaml|clusterrolebinding.rbac.authorization.k8s.io|rhoai-traces-writer|
 rhoai/odh-dashboard-config.yaml|odhdashboardconfig|odh-dashboard-config|redhat-ods-applications
+rhoai/auth.yaml|auth.services.platform.opendatahub.io|auth|
 EOF
 
 tmp="$(mktemp -d)"
@@ -129,7 +134,7 @@ DROP_KEY = re.compile(r"^(olm\.|operators\.coreos\.com/|operatorframework\.io/|k
                       r"|openshift\.io/requester$|capability\.openshift\.io/|include\.release\.openshift\.io/"
                       r"|release\.openshift\.io/|platform\.opendatahub\.io/instance\.(uid|generation)$"
                       r"|deployment\.kubernetes\.io/revision$|pv\.kubernetes\.io/|volume\.beta\.kubernetes\.io/"
-                      r"|volume\.kubernetes\.io/|service\.(alpha|beta)\.openshift\.io/serving-cert-signed-by$|extensions\.kuadrant\.io/trigger-)")
+                      r"|volume\.kubernetes\.io/|service\.(alpha|beta)\.openshift\.io/serving-cert-signed-by$|extensions\.kuadrant\.io/trigger-|loki\.grafana\.com/rulesDiscoveredAt$)")
 SECRET_KEYS = {"secret", "password", "token", "secretData", "credentialData", "hashedSaltedValue", "salt"}
 IPV4 = re.compile(r"\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b")
 

@@ -1,0 +1,107 @@
+# Token quota per group. Limits count prompt plus completion tokens, per user, per subscription
+# and per model (the Limitador counters key on the subscription and the user ID).
+# The values are examples for a PoC: size them to your users and GPU capacity.
+#
+# priority: an API key is bound to one subscription when it is created. Without an explicit
+# choice, maas-api picks the highest priority subscription the user's groups can access.
+# Give every subscription a distinct priority (ties set the SpecPriorityDuplicate condition).
+#
+# tokenMetadata.costCenter appears as the cost_center label on the MaaS metrics and can be used
+# for showback.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: admins
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Administrators"
+spec:
+  owner:
+    groups:
+      - name: admins
+    users: []
+  modelRefs:
+    # High limits instead of no limit: in OpenShift AI 3.5.2 tokenRateLimits is required
+    # (the CRD has no unlimited option).
+    - name: gemma-4-31b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 2000000
+          window: 1m
+        - limit: 100000000
+          window: 24h
+    - name: gpt-oss-120b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 2000000
+          window: 1m
+        - limit: 100000000
+          window: 24h
+  tokenMetadata:
+    costCenter: admins
+  priority: 300
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: team-a
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Team A"
+spec:
+  owner:
+    groups:
+      - name: team-a
+    users: []
+  modelRefs:
+    # A coding agent sends long prompts (often 20,000 to 60,000 tokens per request), so the
+    # per-minute limit must allow several such requests.
+    - name: gemma-4-31b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 500000
+          window: 1m
+        - limit: 20000000
+          window: 24h
+    - name: gpt-oss-120b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 500000
+          window: 1m
+        - limit: 20000000
+          window: 24h
+  tokenMetadata:
+    costCenter: team-a
+  priority: 200
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: team-b
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Team B"
+spec:
+  owner:
+    groups:
+      - name: team-b
+    users: []
+  modelRefs:
+    # Smaller budget than team-a, to show different limits per group.
+    - name: gemma-4-31b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 200000
+          window: 1m
+        - limit: 5000000
+          window: 24h
+    - name: gpt-oss-120b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 200000
+          window: 1m
+        - limit: 5000000
+          window: 24h
+  tokenMetadata:
+    costCenter: team-b
+  priority: 100
