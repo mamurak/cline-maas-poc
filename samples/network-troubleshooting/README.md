@@ -13,6 +13,9 @@ the answer key: do not give it to the agent.
 | --- | --- |
 | `generate_network_logs.py` | Generator, Python standard library only. Sends to Splunk HEC or writes NDJSON |
 | `load-job.yaml`, `kustomization.yaml` | Job that runs the generator against the dev Splunk instance in [`dev/splunk/`](../../dev/splunk/) |
+| `prompts/NT-1.txt` to `prompts/NT-5.txt` | The exact prompts given to the agent, one per scenario: a neutral instruction plus the user report |
+| `prompts/smoke.txt` | Connection test: list the Splunk tools and the data available |
+| `run-cline-scenarios.sh` | Runs the prompts with the Cline CLI, one after another, and keeps the transcripts |
 
 ## Load the data
 
@@ -98,8 +101,32 @@ All events are `key=value`, so Splunk extracts the fields automatically. Index `
 
 ## Scenarios
 
-Give the agent the **report** only, as a user would. Use the expected findings and the review
-criteria to grade the answer. Expected agent behaviour is **to test** with each model.
+Give the agent the prompt from `prompts/` only: the user report plus a neutral instruction
+(Splunk tools only, show the evidence, say whether the problem is resolved). It contains no
+hints about indexes, sourcetypes or time ranges, because finding those is part of the test. Use
+the expected findings and the review criteria to grade the answer. Expected agent behaviour is
+**to test** with each model.
+
+The report in each prompt file is the same text as the **Report** below. Change both together,
+and keep results comparable by not editing a prompt between runs that you want to compare.
+
+### Run the prompts with Cline
+
+In the Dev Spaces workspace, with Cline connected to MaaS and to the Splunk MCP server (see
+[`dev/splunk/README.md`](../../dev/splunk/README.md#connect-cline)), and with fresh data
+(see [Reload](#reload)):
+
+```bash
+cd /projects/cline-maas-poc/samples/network-troubleshooting
+CLINE_MODEL=<model-id> ./run-cline-scenarios.sh smoke     # connection test, about 1 minute
+CLINE_MODEL=<model-id> ./run-cline-scenarios.sh           # NT-1 to NT-5, 2 to 11 minutes each
+```
+
+Transcripts go to `~/cline-runs/<timestamp>/<scenario>.jsonl` (Cline `--json` events; the final
+answer is the `summary` of the `submit_and_exit` tool call). The script runs each scenario in an
+empty working directory so that the agent cannot read this file. Dev Spaces stops a workspace
+after 30 minutes without IDE activity, and terminal sessions do not count: keep the IDE open, or
+run a few scenarios at a time.
 
 ### NT-1 Branch outage yesterday (resolved)
 
