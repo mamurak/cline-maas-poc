@@ -1,0 +1,22 @@
+# Splunk Web over HTTPS with the router certificate. MCP clients use the Splunk Web path of
+# the MCP endpoint through this Route, so they do not need to trust Splunk's self-signed
+# management certificate. The host is generated (splunk-splunk.apps.<cluster domain>).
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: splunk
+  namespace: splunk
+  labels:
+    app.kubernetes.io/name: splunk
+  annotations:
+    # MCP search calls can run up to the app timeout (120 s by default).
+    haproxy.router.openshift.io/timeout: 300s
+spec:
+  to:
+    kind: Service
+    name: splunk
+  port:
+    targetPort: web
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

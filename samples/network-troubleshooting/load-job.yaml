@@ -1,0 +1,55 @@
+# Loads the synthetic network data into the dev Splunk instance (dev/splunk) over HEC.
+# Runs once. To load again, delete the Job first; loading twice duplicates the data
+# (see README.md for how to empty the index).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: netops-sample-load
+  namespace: splunk
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: load
+          # UBI 9 Python 3.12, by digest. The generator needs the standard library only.
+          image: registry.access.redhat.com/ubi9/python-312@sha256:60c08b3414305643792fcd0eecec0060483782c382e5fff67ebdd032a55b03cb
+          command: ["python3", "-I", "/opt/generator/generate_network_logs.py"]
+          args: ["--hours", "72"]
+          env:
+            - name: SPLUNK_HEC_URL
+              value: https://splunk.splunk.svc:8088
+            # The dev instance uses Splunk's self-signed HEC certificate.
+            - name: SPLUNK_HEC_INSECURE
+              value: "true"
+            - name: SPLUNK_INDEX
+              value: netops
+            - name: SPLUNK_HEC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-credentials
+                  key: hec-token
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: generator
+              mountPath: /opt/generator
+              readOnly: true
+      volumes:
+        - name: generator
+          configMap:
+            name: netops-generator

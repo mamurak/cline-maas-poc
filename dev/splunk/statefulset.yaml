@@ -1,0 +1,124 @@
+# Single standalone Splunk Enterprise instance for development tests only.
+# Splunk supports the splunk/splunk image on Docker only; on OpenShift this is not a supported
+# configuration. Do not use it for production data.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: splunk
+  namespace: splunk
+  labels:
+    app.kubernetes.io/name: splunk
+spec:
+  serviceName: splunk
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: splunk
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: splunk
+    spec:
+      serviceAccountName: splunk
+      securityContext:
+        # Fixed splunk user and group of the image (see serviceaccount.yaml for the SCC).
+        runAsUser: 41812
+        runAsGroup: 41812
+        fsGroup: 41812
+        # Required. With the default (Always), the kubelet adds group permissions to every
+        # file on each mount, and the embedded PostgreSQL behind the KV store (Splunk 10.6)
+        # then refuses to start ("data directory has invalid permissions"). The MCP Server
+        # app needs the KV store for its tokens.
+        fsGroupChangePolicy: OnRootMismatch
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: splunk
+          # splunk/splunk 10.6.2.5 (UBI 8), manifest list digest. Compatible with the
+          # Splunk MCP Server app 2.2.0 (Splunk 9.3 to 10.8).
+          image: docker.io/splunk/splunk@sha256:45c8805dc17fbd910665cb99c804d2dedc95c644e72196190bb9f6a614809f25
+          env:
+            # Both acceptances are required for 10.x images, otherwise Splunk does not start.
+            - name: SPLUNK_START_ARGS
+              value: --accept-license
+            - name: SPLUNK_GENERAL_TERMS
+              value: --accept-sgt-current-at-splunk-com
+            # Required when the container starts as the splunk user instead of root.
+            - name: SPLUNK_HOME_OWNERSHIP_ENFORCEMENT
+              value: "false"
+            - name: SPLUNK_DEFAULTS_URL
+              value: /mnt/splunk-defaults/default.yml
+            - name: SPLUNK_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-credentials
+                  key: admin-password
+            - name: SPLUNK_HEC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-credentials
+                  key: hec-token
+          ports:
+            - name: web
+              containerPort: 8000
+            - name: mgmt
+              containerPort: 8089
+            - name: hec
+              containerPort: 8088
+          # checkstate.sh is the image's own health check. The first start runs the
+          # splunk-ansible provisioning, which takes several minutes.
+          startupProbe:
+            exec:
+              command: ["/sbin/checkstate.sh"]
+            periodSeconds: 15
+            timeoutSeconds: 30
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["/sbin/checkstate.sh"]
+            periodSeconds: 30
+            timeoutSeconds: 30
+            failureThreshold: 3
+          resources:
+            # Far below Splunk's reference hardware; enough for a few hundred MB of test data.
+            requests:
+              cpu: "2"
+              memory: 8Gi
+            limits:
+              cpu: "4"
+              memory: 12Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: splunk-etc
+              mountPath: /opt/splunk/etc
+            - name: splunk-var
+              mountPath: /opt/splunk/var
+            - name: splunk-defaults
+              mountPath: /mnt/splunk-defaults
+              readOnly: true
+      volumes:
+        - name: splunk-defaults
+          configMap:
+            name: splunk-defaults
+  volumeClaimTemplates:
+    # The image declares both paths as volumes. An empty etc volume is populated from the
+    # image on first start.
+    - metadata:
+        name: splunk-etc
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+    - metadata:
+        name: splunk-var
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            # Splunk stops indexing when less than 5 GB is free on this volume.
+            storage: 50Gi

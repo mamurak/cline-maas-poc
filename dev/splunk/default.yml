@@ -1,0 +1,31 @@
+# splunk-ansible defaults, merged over the image defaults (SPLUNK_DEFAULTS_URL).
+# Secrets (admin password, HEC token) come from environment variables, not from this file.
+splunk:
+  # No first-login pop-ups in Splunk Web.
+  disable_popups: true
+  hec:
+    enable: true
+    port: 8088
+    # HEC stays on TLS with the self-signed certificate. Only the in-cluster loader Job uses it.
+    ssl: true
+  conf:
+    # Token authentication is required by the Splunk MCP Server app (encrypted MCP tokens are
+    # Splunk authentication tokens). It is disabled by default.
+    - key: authorize
+      value:
+        directory: /opt/splunk/etc/system/local
+        content:
+          tokens_auth:
+            disabled: false
+    # Index for the synthetic network data (samples/network-troubleshooting).
+    # Small and short-lived: data older than 30 days is deleted.
+    - key: indexes
+      value:
+        directory: /opt/splunk/etc/system/local
+        content:
+          netops:
+            homePath: $SPLUNK_DB/netops/db
+            coldPath: $SPLUNK_DB/netops/colddb
+            thawedPath: $SPLUNK_DB/netops/thaweddb
+            maxTotalDataSizeMB: 5000
+            frozenTimePeriodInSecs: 2592000

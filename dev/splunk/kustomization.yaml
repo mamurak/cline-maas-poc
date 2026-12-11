@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# The Secret splunk-credentials is not included: see secret-template.yaml.
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - service.yaml
+  - statefulset.yaml
+  - route.yaml
+configMapGenerator:
+  - name: splunk-defaults
+    namespace: splunk
+    files:
+      - default.yml

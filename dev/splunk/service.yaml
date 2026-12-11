@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: splunk
+  namespace: splunk
+  labels:
+    app.kubernetes.io/name: splunk
+spec:
+  selector:
+    app.kubernetes.io/name: splunk
+  ports:
+    # Splunk Web, plain HTTP inside the cluster. TLS terminates at the Route.
+    - name: web
+      port: 8000
+      targetPort: web
+    # splunkd management port (REST API and the direct /services/mcp endpoint), self-signed TLS.
+    - name: mgmt
+      port: 8089
+      targetPort: mgmt
+    # HTTP Event Collector, self-signed TLS.
+    - name: hec
+      port: 8088
+      targetPort: hec
