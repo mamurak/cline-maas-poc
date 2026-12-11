@@ -1,0 +1,30 @@
+# L40S variant of ../h200 (development cluster, one 4x L40S node).
+# Model lists after ../h200: users [gemma-4-31b, gpt-oss-120b, gemma-4-31b-guarded],
+# guardrails service [gemma-4-31b]. As in stage 05 l40s, only Gemma is kept, with the L40S names:
+# users [gemma-4-31b-l40s, gemma-4-31b-l40s-guarded], guardrails service [gemma-4-31b-l40s].
+#
+# Apply after guarded-model/l40s.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../h200
+patches:
+  - target:
+      group: maas.opendatahub.io
+      name: "^(coding-assistant-access|admins|team-a|team-b)$"
+    patch: |-
+      - op: replace
+        path: /spec/modelRefs/0/name
+        value: gemma-4-31b-l40s
+      - op: remove
+        path: /spec/modelRefs/1
+      - op: replace
+        path: /spec/modelRefs/1/name
+        value: gemma-4-31b-l40s-guarded
+  - target:
+      group: maas.opendatahub.io
+      name: "^(guardrails-access|guardrails-service)$"
+    patch: |-
+      - op: replace
+        path: /spec/modelRefs/0/name
+        value: gemma-4-31b-l40s

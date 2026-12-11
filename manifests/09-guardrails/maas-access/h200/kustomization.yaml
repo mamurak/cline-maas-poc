@@ -1,0 +1,68 @@
+# Stage 05 access policy and subscriptions, extended with the guarded model, plus the access of
+# the guardrails service account. Applying this replaces the stage 05 objects (same names): every
+# group keeps the unguarded models and gets gemma-4-31b-guarded in addition, so both can be
+# compared with one API key. To remove the guarded model again, apply stage 05.
+#
+# An API key is bound to one subscription, so the guarded model must be in the subscription the
+# key already uses. A separate subscription would need a separate key.
+#
+# Apply after guarded-model/h200: the subscriptions reference the MaaSModelRef gemma-4-31b-guarded.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../05-subscriptions/h200
+  - ../base
+patches:
+  - target:
+      kind: MaaSAuthPolicy
+      name: coding-assistant-access
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: gemma-4-31b-guarded
+          namespace: maas-models
+  # tokenRateLimits are required by the CRD. On the guarded model they count nothing (no usage in
+  # the guardrails responses); the guardrails-service subscription limits the real tokens.
+  - target:
+      kind: MaaSSubscription
+      name: admins
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: gemma-4-31b-guarded
+          namespace: maas-models
+          tokenRateLimits:
+            - limit: 2000000
+              window: 1m
+            - limit: 100000000
+              window: 24h
+  - target:
+      kind: MaaSSubscription
+      name: team-a
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: gemma-4-31b-guarded
+          namespace: maas-models
+          tokenRateLimits:
+            - limit: 500000
+              window: 1m
+            - limit: 20000000
+              window: 24h
+  - target:
+      kind: MaaSSubscription
+      name: team-b
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: gemma-4-31b-guarded
+          namespace: maas-models
+          tokenRateLimits:
+            - limit: 200000
+              window: 1m
+            - limit: 5000000
+              window: 24h

@@ -1,0 +1,49 @@
+# L40S variant of ../h200/config/config.yaml: only the model name and path differ (gemma-4-31b-l40s).
+# Keep both files in sync.
+# NeMo Guardrails configuration "topic-moderation" (Colang 1.0).
+# Mounted by the operator at /app/config/topic-moderation.
+#
+# Flow per request (clients call the model gemma-4-31b-l40s-guarded through the MaaS gateway; the gateway
+# checks the API key and subscription, rewrites "model" to gemma-4-31b-l40s and forwards the request here):
+#   1. Input rail "self check input": the self_check_input model judges the last user message
+#      against the topic policy in prompts.yml. "Yes" blocks, "No" allows. An answer that cannot
+#      be parsed also blocks (is_content_safe returns unsafe by default).
+#   2. Allowed: the request goes unchanged to the main model (passthrough).
+#      Blocked: the server returns the refusal from rails.co, and the main model is not called.
+#
+# Both model calls go back through the MaaS gateway, to the unguarded model gemma-4-31b-l40s, with the API key
+# in MAAS_API_KEY (Secret maas-api-key, see maas-api-key-secret.template.yaml). Going through the
+# gateway keeps llm-d scheduling, and the guardrails-service subscription counts the real tokens.
+#
+# Replace maas.example.com with your MaaS gateway hostname. The model name in the path must
+# match the model name. The server takes the model name from the request but keeps the base_url
+# below, so the ExternalModel targetModel (guarded-model/) must be gemma-4-31b-l40s.
+models:
+  - type: main
+    engine: openai
+    model: gemma-4-31b-l40s
+    api_key_env_var: MAAS_API_KEY
+    parameters:
+      base_url: https://maas.example.com/maas-models/gemma-4-31b-l40s/v1
+
+  # Used only by the "self check input" rail (the runtime passes a model of type
+  # self_check_input to SelfCheckInputAction). Same model, thinking off: a short, direct
+  # Yes or No answer, no reasoning tokens. Parameters other than base_url, api_key and
+  # timeouts are sent in the request body, so chat_template_kwargs reaches vLLM.
+  - type: self_check_input
+    engine: openai
+    model: gemma-4-31b-l40s
+    api_key_env_var: MAAS_API_KEY
+    parameters:
+      base_url: https://maas.example.com/maas-models/gemma-4-31b-l40s/v1
+      chat_template_kwargs:
+        enable_thinking: false
+
+# Send the conversation to the main model as is: no canonical forms, no dialog rails.
+# Also required for the "tools" parameter (non-streaming requests only).
+passthrough: true
+
+rails:
+  input:
+    flows:
+      - self check input

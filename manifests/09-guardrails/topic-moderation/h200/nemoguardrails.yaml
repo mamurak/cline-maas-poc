@@ -1,0 +1,48 @@
+# NeMo Guardrails server, managed by the TrustyAI operator (DataScienceCluster component
+# trustyai: Managed). The operator creates a Deployment, a Service (port 80 to 8000) and a Route.
+# The server image comes from the operator configuration (key nemo-guardrails-image in
+# trustyai-service-operator-config), so it is the mirrored image of the installed release.
+#
+# Clients do not call this server directly. The MaaS gateway forwards requests for the model
+# gemma-4-31b-guarded to the Service (guarded-model/), after API key, subscription and access
+# checks. networkpolicy.yaml admits only the MaaS gateway pods, which also blocks the Route the
+# operator always creates.
+#
+# No security.opendatahub.io/enable-auth annotation: kube-rbac-proxy would expect an OpenShift
+# token, but the gateway sends the fixed credential of the ExternalProvider.
+apiVersion: trustyai.opendatahub.io/v1alpha1
+kind: NemoGuardrails
+metadata:
+  name: topic-moderation
+spec:
+  # The CRD has no resources field. One replica is enough for a PoC: the pod only forwards
+  # requests and runs the check calls; the models do the work.
+  replicas: 1
+  nemoConfigs:
+    # The name becomes the directory /app/config/topic-moderation and the default config_id.
+    - name: topic-moderation
+      configMaps:
+        - topic-moderation-config
+      default: true
+  env:
+    # MaaS API key of the guardrails service account (see maas-api-key-secret.template.yaml),
+    # used for the check call and the model call. Referenced by api_key_env_var in config.yaml.
+    # The pod does not start until the Secret exists.
+    - name: MAAS_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: maas-api-key
+          key: api-key
+    # The server replaces the main model name with the "model" of each request (the gateway has
+    # already rewritten it to the ExternalModel targetModel) and takes the engine from this
+    # variable (default openai, with a warning in the log). base_url and the API key still come
+    # from config.yaml.
+    - name: MAIN_MODEL_ENGINE
+      value: openai
+  # The pod trusts the OpenShift service CA and, if present in the namespace, the
+  # odh-trusted-ca-bundle ConfigMap. If the MaaS gateway certificate is signed by another CA,
+  # add a ConfigMap with that CA:
+  # caBundleConfig:
+  #   configMapName: maas-gateway-ca
+  #   configMapKeys:
+  #     - ca.crt

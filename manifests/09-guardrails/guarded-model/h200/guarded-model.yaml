@@ -1,0 +1,62 @@
+# The model "gemma-4-31b-guarded": the same Gemma model behind the topic-moderation guardrails.
+#
+# MaaS treats the guardrails server as an external OpenAI-compatible provider. Clients call
+#   https://maas.example.com/maas-models/gemma-4-31b-guarded/v1/chat/completions
+# with their own MaaS API key and "model": "gemma-4-31b-guarded". The gateway checks the key,
+# subscription and access policy, then the payload processor (IPP) rewrites "model" to
+# targetModel, sets the path, replaces the user's Authorization header with the credential below
+# and sends the request to the guardrails Service.
+#
+# Uses the inference.opendatahub.io API: in OpenShift AI 3.5 the payload processor resolves only
+# these ExternalModel and ExternalProvider kinds (red-hat-data-services/ai-gateway-payload-processing,
+# branch rhoai-3.5, pkg/plugins/model-provider-resolver/plugin.go), not the older
+# maas.opendatahub.io ExternalModel.
+
+# Creates an ExternalName Service, a ServiceEntry and (with TLS) a DestinationRule named after
+# the provider, in this namespace.
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalProvider
+metadata:
+  name: topic-moderation
+  annotations:
+    # The guardrails Service listens on plain HTTP, port 80 (operator default without
+    # kube-rbac-proxy). Traffic stays inside the cluster; networkpolicy.yaml in
+    # topic-moderation/ admits only the MaaS gateway pods.
+    inference.opendatahub.io/tls: "false"
+    inference.opendatahub.io/port: "80"
+spec:
+  provider: openai
+  endpoint: topic-moderation.maas-guardrails.svc.cluster.local
+  auth:
+    type: apikey
+    secretRef:
+      name: topic-moderation-credentials
+---
+# Creates the HTTPRoute /maas-models/gemma-4-31b-guarded on maas-default-gateway (timeout 300s).
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gemma-4-31b-guarded
+spec:
+  # Name clients send in "model". Defaults to metadata.name; set for clarity.
+  modelName: gemma-4-31b-guarded
+  externalProviderRefs:
+    - ref:
+        name: topic-moderation
+      # The model name the guardrails server receives and passes on. Must match the main model
+      # and base_url in topic-moderation/h200/config/config.yaml.
+      targetModel: gemma-4-31b
+      apiFormat: openai-chat
+      path: /v1/chat/completions
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: gemma-4-31b-guarded
+  annotations:
+    openshift.io/display-name: Gemma 4 31B (topic guardrails)
+    openshift.io/description: Gemma 4 31B behind NeMo Guardrails topic moderation; plain chat, no streamed tool calls
+spec:
+  modelRef:
+    kind: ExternalModel
+    name: gemma-4-31b-guarded

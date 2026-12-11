@@ -1,0 +1,51 @@
+# MaaS access for the guardrails server itself. The server calls the unguarded model with one
+# API key, created by a technical account that is the only member of the group
+# guardrails-service.
+#
+# The guarded endpoint reports no token usage (the NeMo Guardrails server returns no "usage"
+# object), so the users' token limits on gemma-4-31b-guarded never count anything. This
+# subscription is where the real tokens of the guarded path are counted and limited, for all users
+# together: size it for their combined traffic. Each allowed request costs one short check call
+# (topic policy plus the last user message) and the model call; a blocked request costs only the
+# check call.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: guardrails-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Guardrails service"
+spec:
+  modelRefs:
+    - name: gemma-4-31b
+      namespace: maas-models
+  subjects:
+    groups:
+      - name: guardrails-service
+    users: []
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: guardrails-service
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Guardrails service"
+spec:
+  owner:
+    groups:
+      - name: guardrails-service
+    users: []
+  modelRefs:
+    - name: gemma-4-31b
+      namespace: maas-models
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1m
+        - limit: 20000000
+          window: 24h
+  tokenMetadata:
+    costCenter: guardrails
+  # Distinct from the stage 05 priorities (300, 200, 100). Only relevant if the technical
+  # account is also in another group.
+  priority: 50

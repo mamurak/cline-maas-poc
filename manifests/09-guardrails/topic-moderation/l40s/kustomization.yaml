@@ -1,0 +1,13 @@
+# Same guardrails server for the L40S model (gemma-4-31b-l40s, development cluster).
+# Replaces config.yaml in the ConfigMap; prompts.yml and rails.co come from ../h200.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../h200
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: topic-moderation-config
+    behavior: merge
+    files:
+      - config.yaml

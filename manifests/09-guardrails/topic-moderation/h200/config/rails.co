@@ -1,0 +1,9 @@
+# Colang 1.0. The server entrypoint refuses to start without rails.co in the default
+# configuration, even when config.yaml defines all rails.
+#
+# Answer returned when the topic check blocks a message (HTTP 200, assistant message).
+# Do not define "user ..." messages here: with user messages, the server switches from
+# passthrough to intent generation and makes extra model calls.
+
+define bot refuse to respond
+  "I can only help with software development, scripting, IT operations and network troubleshooting. Please rephrase your request."

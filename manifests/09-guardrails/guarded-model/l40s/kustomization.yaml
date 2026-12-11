@@ -1,0 +1,33 @@
+# Guarded L40S model (development cluster): gemma-4-31b-l40s-guarded in front of gemma-4-31b-l40s.
+# Pair with topic-moderation/l40s and maas-access/l40s.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../h200
+patches:
+  - target:
+      kind: ExternalModel
+      name: gemma-4-31b-guarded
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: gemma-4-31b-l40s-guarded
+      - op: replace
+        path: /spec/modelName
+        value: gemma-4-31b-l40s-guarded
+      - op: replace
+        path: /spec/externalProviderRefs/0/targetModel
+        value: gemma-4-31b-l40s
+  - target:
+      kind: MaaSModelRef
+      name: gemma-4-31b-guarded
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: gemma-4-31b-l40s-guarded
+      - op: replace
+        path: /spec/modelRef/name
+        value: gemma-4-31b-l40s-guarded
+      - op: replace
+        path: /metadata/annotations/openshift.io~1display-name
+        value: Gemma 4 31B (L40S, topic guardrails)

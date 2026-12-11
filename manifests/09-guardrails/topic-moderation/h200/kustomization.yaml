@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: maas-guardrails
+resources:
+  - namespace.yaml
+  - networkpolicy.yaml
+  - nemoguardrails.yaml
+# The NemoGuardrails resource references the ConfigMap by name, which kustomize does not
+# rewrite in custom resources: keep the name stable. The operator hashes the ConfigMap content
+# into the pod template, so a changed configuration rolls the pod.
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: topic-moderation-config
+    files:
+      - config/config.yaml
+      - config/prompts.yml
+      - config/rails.co
