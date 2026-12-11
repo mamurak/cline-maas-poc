@@ -1,0 +1,68 @@
+---
+# Windows Server Baseline Variables
+
+# Connection Settings
+ansible_password: "{{ vault_windows_admin_password }}"
+ansible_winrm_server_cert_validation: validate
+
+# Reboot Settings
+baseline_allow_reboot: true
+
+# Windows Features
+baseline_features_install:
+  - SNMP-Service
+  - Telnet-Client
+  - RSAT-AD-PowerShell
+  - Windows-Server-Backup
+
+baseline_features_remove:
+  - FS-SMB1
+
+# Services
+baseline_services_disable:
+  - Spooler
+  - XblGameSave
+  - MapsBroker
+  - RemoteRegistry
+
+baseline_ntp_servers: "ntp1.corp.example.com ntp2.corp.example.com"
+
+# Registry Hardening
+baseline_tls_protocols_disable:
+  - TLS 1.0
+  - TLS 1.1
+
+baseline_llmnr_enabled: 0
+baseline_legal_notice_caption: "Authorized use only"
+baseline_legal_notice_text: "This system is for authorized users only. Activity is logged."
+
+# Local Group Memberships
+baseline_group_memberships:
+  Administrators:
+    - "CORP\\GRP-Server-Admins"
+  "Remote Desktop Users":
+    - "CORP\\GRP-Server-Operators"
+  "Event Log Readers":
+    - "CORP\\svc-monitoring"
+
+# System Settings
+baseline_timezone: "W. Europe Standard Time"
+baseline_power_plan_guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+
+# Event Log Sizes
+baseline_event_log_sizes:
+  Security: 1GB
+  System: 256MB
+  Application: 256MB
+
+# Scheduled Tasks
+baseline_cleanup_task:
+  name: "Temp-Cleanup"
+  start_time: "02:30"
+  command: >-
+    Get-ChildItem C:\Temp -Recurse |
+    Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-14) } |
+    Remove-Item -Force -Recurse
+
+# Page File
+baseline_page_file_size_mb: 8192

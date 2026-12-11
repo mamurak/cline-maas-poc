@@ -1,0 +1,135 @@
+---
+- name: Apply Windows Server Baseline
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Install required Windows features
+      ansible.windows.win_feature:
+        name: "{{ item }}"
+        state: present
+        include_management_tools: true
+      loop: "{{ baseline_features_install }}"
+      register: feature_install_results
+
+    - name: Remove forbidden Windows features
+      ansible.windows.win_feature:
+        name: "{{ item }}"
+        state: absent
+      loop: "{{ baseline_features_remove }}"
+      register: feature_remove_results
+
+    - name: Disable unnecessary services
+      ansible.windows.win_service:
+        name: "{{ item }}"
+        start_mode: disabled
+        state: stopped
+      loop: "{{ baseline_services_disable }}"
+
+    - name: Ensure W32Time service is automatic and running
+      ansible.windows.win_service:
+        name: W32Time
+        start_mode: auto
+        state: started
+
+    - name: Configure NTP servers
+      ansible.windows.win_powershell:
+        script: |
+          $servers = "{{ baseline_ntp_servers }}"
+          $current = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters').NtpServer
+          if ($current -ne $servers) {
+              w32tm /config /manualpeerlist:"$servers" /syncfromflags:manual /update
+              $Ansible.Changed = $true
+          } else {
+              $Ansible.Changed = $false
+          }
+      notify: Restart W32Time
+
+    - name: Disable TLS protocols server side
+      ansible.windows.win_regedit:
+        path: "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols\\{{ item.0 }}\\Server"
+        name: "{{ item.1.name }}"
+        data: "{{ item.1.value }}"
+        type: dword
+      loop: "{{ baseline_tls_protocols_disable | product([{'name': 'Enabled', 'value': 0}, {'name': 'DisabledByDefault', 'value': 1}]) }}"
+      register: tls_hardening_results
+
+    - name: Disable LLMNR
+      ansible.windows.win_regedit:
+        path: "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient"
+        name: EnableMulticast
+        data: "{{ baseline_llmnr_enabled }}"
+        type: dword
+
+    - name: Set legal notice caption
+      ansible.windows.win_regedit:
+        path: "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+        name: legalnoticecaption
+        data: "{{ baseline_legal_notice_caption }}"
+        type: string
+
+    - name: Set legal notice text
+      ansible.windows.win_regedit:
+        path: "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+        name: legalnoticetext
+        data: "{{ baseline_legal_notice_text }}"
+        type: string
+
+    - name: Manage local group memberships
+      ansible.windows.win_group_membership:
+        name: "{{ item.key }}"
+        members: "{{ item.value }}"
+        state: present
+      loop: "{{ baseline_group_memberships | dict2items }}"
+
+    - name: Set time zone
+      ansible.windows.win_timezone:
+        name: "{{ baseline_timezone }}"
+
+    - name: Set power plan
+      community.windows.win_power_plan:
+        guid: "{{ baseline_power_plan_guid }}"
+
+    - name: Set event log sizes
+      ansible.windows.win_eventlog:
+        name: "{{ item.key }}"
+        maximum_size: "{{ item.value }}"
+      loop: "{{ baseline_event_log_sizes | dict2items }}"
+
+    - name: Create cleanup scheduled task
+      ansible.windows.win_scheduled_task:
+        name: "{{ baseline_cleanup_task.name }}"
+        username: SYSTEM
+        logon_type: service
+        state: present
+        enabled: true
+        action:
+          - path: powershell.exe
+            arguments: "-NoProfile -Command \"{{ baseline_cleanup_task.command }}\""
+        triggers:
+          - type: daily
+            start_boundary: "2000-01-01T{{ baseline_cleanup_task.start_time }}:00"
+
+    - name: Configure page file
+      community.windows.win_pagefile:
+        drive: C
+        automatic: false
+        initial_size: "{{ baseline_page_file_size_mb }}"
+        maximum_size: "{{ baseline_page_file_size_mb }}"
+        state: present
+      register: page_file_results
+
+    - name: Reboot if required
+      ansible.windows.win_reboot:
+      when:
+        - baseline_allow_reboot | default(true)
+        - >
+          (feature_install_results.results | selectattr('reboot_required', 'defined') | selectattr('reboot_required', 'equalto', true) | list | length > 0) or
+          (feature_remove_results.results | selectattr('reboot_required', 'defined') | selectattr('reboot_required', 'equalto', true) | list | length > 0) or
+          tls_hardening_results.changed or
+          page_file_results.changed
+
+  handlers:
+    - name: Restart W32Time
+      ansible.windows.win_service:
+        name: W32Time
+        state: restarted

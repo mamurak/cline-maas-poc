@@ -1,2 +1,8 @@
 # Customer-specific values, notes and generated output. Never commit.
 local/
+
+# Tool caches and generated state in samples
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.terraform/

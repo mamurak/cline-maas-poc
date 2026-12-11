@@ -64,7 +64,7 @@ idempotent and free of secrets.
 | Client samples | `clients/` | Cline provider settings, MCP server configuration | planned |
 | Runbooks | `docs/` | One runbook and test procedure per acceptance criterion | planned |
 | Usage export and showback | `scripts/` | Export and example showback (price per 1,000 tokens as parameter) | planned |
-| Code transformation samples | [`samples/code-transformation/`](samples/code-transformation/) | Legacy PowerShell, netsh and Bash scripts to transform | **drafted** |
+| Code transformation samples | [`samples/code-transformation/`](samples/code-transformation/) | Legacy PowerShell, netsh and Bash scripts to transform; Cline results for PS-1, SH-2 and SH-3 in [`transformed/`](samples/code-transformation/transformed/) | **drafted**, 3 of 10 transformed |
 | Network troubleshooting samples | [`samples/network-troubleshooting/`](samples/network-troubleshooting/) | Synthetic network logs with planted incidents for an agent to investigate through the Splunk MCP Server | **drafted** |
 | Splunk for development | [`dev/splunk/`](dev/splunk/) | Standalone Splunk with the Splunk MCP Server app on a development cluster, for testing only (not a stage) | **tested on dev cluster** |
 | Development cluster reference | [`reference/dev-cluster/`](reference/dev-cluster/) | Cleaned export of a working development installation, for comparison (not applied) | **exported** |

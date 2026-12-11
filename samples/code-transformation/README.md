@@ -34,6 +34,9 @@ A good transformation removes these patterns, not just the syntax.
 Every sample is below about 1,200 tokens, so a transformation task fits easily into the
 context window together with the agent's system prompt and tool definitions.
 
+Results produced with Cline for PS-1, SH-2 and SH-3, with the checks they pass and what is still
+to test, are in [`transformed/`](transformed/).
+
 ## Transformation briefs
 
 Each brief lists what a good result must handle. Use them as the review checklist.

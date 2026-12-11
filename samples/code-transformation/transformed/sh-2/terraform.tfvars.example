@@ -1,0 +1,3 @@
+kubeconfig_path = "~/.kube/config"
+ingress_namespace = "openshift-ingress"
+monitoring_namespace = "openshift-monitoring"
