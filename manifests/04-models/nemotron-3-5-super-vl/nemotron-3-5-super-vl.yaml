@@ -1,0 +1,127 @@
+# NVIDIA Nemotron 3.5 Super VL 120B-A12B NVFP4, on 1x NVIDIA H200.
+# NOT validated by Red Hat. Upstream vLLM image, model files from S3. See README.md, section
+# "Nemotron 3.5 Super VL", for the prerequisites and the open tests.
+#
+# Model: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4. Hybrid Mamba-2, MoE and attention
+# layers with a vision encoder; 120B parameters, 12B active; text, image and video in, text out.
+# Mixed NVFP4 weights, about 75 GB. Context up to 1,048,576 tokens. The model card lists
+# 1x H200 as a supported deployment.
+#
+# The flags follow the model card's vLLM command for 2x H100, which the card says to use with
+# tensor parallelism 1 on one H200 (vLLM 0.32.0 or newer). They are checked against
+# vllm-project/vllm tag v0.35.0 (commit 4cc0dd4c), the image used here.
+#
+# The preset kserve-config-llm-template already sets the model path, --served-model-name,
+# --port 8000, TLS and --tensor-parallel-size. The args below are appended to that command.
+# Do not override `command`.
+apiVersion: serving.kserve.io/v1alpha1
+kind: LLMInferenceService
+metadata:
+  name: nemotron-3-5-super-vl
+  annotations:
+    # S3 credentials and endpoint for the storage-initializer init container
+    # (../s3-secret-template.yaml).
+    serving.kserve.io/storageSecretName: model-storage-s3
+spec:
+  model:
+    name: nemotron-3-5-super-vl
+    # Model files uploaded unchanged from Hugging Face, revision ae136832 (see README).
+    # Keep the trailing slash: the prefix match is literal.
+    uri: s3://<bucket-name>/models/nemotron-3-5-super-vl-nvfp4/ae136832/
+  replicas: 1
+  router:
+    route: {}
+    gateway:
+      refs:
+        - name: maas-default-gateway
+          namespace: openshift-ingress
+    scheduler: {}
+  template:
+    nodeSelector:
+      # Check the value with: oc get nodes -L nvidia.com/gpu.product
+      nvidia.com/gpu.product: NVIDIA-H200
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    containers:
+      - name: main
+        # Upstream community image vllm/vllm-openai:v0.35.0, linux/amd64 manifest by digest.
+        # The same image as 04-models/inkling-2-mini/. Not a Red Hat image and not supported by
+        # Red Hat. The OpenShift AI 3.5.2 image (vLLM 0.24.0) does not know this architecture
+        # (NemotronH_Omni_Reasoning_V3). Needs a GPU driver for CUDA 13.2 (see README).
+        image: docker.io/vllm/vllm-openai@sha256:2bc6605febd23ee04e059289f098f85346c403fb43c674df16279ed1aeb7d9ff
+        env:
+          # All files are in /mnt/models; fail fast instead of waiting for Hugging Face.
+          - name: HF_HUB_OFFLINE
+            value: "1"
+          # The upstream image reports usage statistics to the vLLM project by default.
+          - name: VLLM_NO_USAGE_STATS
+            value: "1"
+          - name: DO_NOT_TRACK
+            value: "1"
+        args:
+          # Required: vLLM has no built-in config class for model_type nemotron_h_omni and loads
+          # configuration_nemotron_h_omni.py from the model files. This runs Python code from
+          # the model directory: upload only the pinned revision to S3.
+          - --trust-remote-code
+          # The model supports 1,048,576 tokens and the model card runs it at that length on
+          # one H200. 262,144 is enough for coding agents and keeps host memory lower (the
+          # reference deployment was OOMKilled at 262,144 with a 64 Gi limit; see resources).
+          # To test: raise to 1048576 if needed.
+          - --max-model-len=262144
+          # Model card values for H100/H200.
+          - --gpu-memory-utilization=0.89
+          - --max-num-seqs=128
+          - --max-num-batched-tokens=16384
+          - --block-size=64
+          - --prefix-match-unit=64
+          - --compilation-config='{"max_cudagraph_capture_size":256}'
+          # Mamba-2 state: FlashInfer kernels, FP16 SSM cache with stochastic rounding, and
+          # checkpoints at shared prefixes for prefix caching (model card). The card's
+          # --mamba-cache-mode=align no longer exists in vLLM 0.35.0: prefix caching (on by
+          # default) now implies it, so the flag is left out (vllm/config/cache.py).
+          - --mamba-backend=flashinfer
+          - --mamba-ssm-cache-dtype=float16
+          - --enable-mamba-cache-stochastic-rounding
+          - --mamba-cache-philox-rounds=5
+          - --enable-mamba-shared-prefix-checkpoint
+          # Native MTP head in the checkpoint; the model card uses 3 draft tokens on H200.
+          - --speculative-config='{"method":"mtp","num_speculative_tokens":3}'
+          # Video input (model card). Not needed for coding agents, harmless otherwise.
+          - --video-pruning-rate=0.5
+          - --media-io-kwargs='{"video":{"fps":2,"num_frames":256}}'
+          # Tool calling and reasoning (model card; both parsers are in vLLM v0.35.0).
+          - --enable-auto-tool-choice
+          - --tool-call-parser=qwen3_coder
+          - --reasoning-parser=nemotron_v3
+        resources:
+          # Higher host memory than the other H200 models: 75 GB of weights are read through
+          # the page cache, and the reference deployment was OOMKilled (exit 137) at 64 Gi
+          # with a 262,144-token context. To test: peak memory during startup.
+          requests:
+            cpu: "8"
+            memory: 128Gi
+            nvidia.com/gpu: "1"
+          limits:
+            cpu: "16"
+            memory: 192Gi
+            nvidia.com/gpu: "1"
+        # The preset allows 10 minutes (60 x 10 s). Allow 30 minutes for the first start
+        # (weight loading, torch.compile and CUDA graph capture). The image pull and the S3
+        # download in the init container happen before this.
+        startupProbe:
+          failureThreshold: 180
+          periodSeconds: 10
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: nemotron-3-5-super-vl
+  annotations:
+    openshift.io/display-name: Nemotron 3.5 Super VL
+    openshift.io/description: NVIDIA Nemotron 3.5 Super VL 120B-A12B (hybrid Mamba MoE, NVFP4), text, image and video input, tool calling and reasoning, 256k context
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: nemotron-3-5-super-vl

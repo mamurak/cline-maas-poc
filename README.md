@@ -96,8 +96,9 @@ Models (Red Hat ModelCar images from `registry.redhat.io`):
 | gpt-oss-120b | `rhai/modelcar-gpt-oss-120b-essential:3.0` | 4x L40S |
 | Granite Guardian 3.2 5B (optional) | `rhai/modelcar-granite-guardian-3-2-5b:3.0` | 1x L40S |
 
-Optional, not validated by Red Hat: Inkling 2 Mini on 1x H200, with a self-built ModelCar and
-the upstream vLLM 0.35.0 image (`docker.io/vllm/vllm-openai:v0.35.0`). See
+Optional, not validated by Red Hat: Inkling 2 Mini and Nemotron 3.5 Super VL 120B-A12B NVFP4,
+each on 1x H200, with the model files in S3 and the upstream vLLM 0.35.0 image
+(`docker.io/vllm/vllm-openai:v0.35.0`). See
 [`manifests/04-models/README.md`](manifests/04-models/README.md#inkling-2-mini).
 
 ## Prerequisites (summary)

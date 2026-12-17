@@ -1,0 +1,59 @@
+# Component: adds nemotron-3-5-super-vl (04-models/nemotron-3-5-super-vl/) to the access policy
+# coding-assistant-access and to the subscriptions admins, team-a and team-b, with the same
+# token limits per group as the other models. Use it on top of h200/: see
+# h200-nemotron-3-5-super-vl/, or list several components in one overlay.
+# The patches append at the end of modelRefs, so the order of the h200/ models is unchanged.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MaaSAuthPolicy
+      name: coding-assistant-access
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: nemotron-3-5-super-vl
+          namespace: maas-models
+  - target:
+      kind: MaaSSubscription
+      name: admins
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: nemotron-3-5-super-vl
+          namespace: maas-models
+          tokenRateLimits:
+            - limit: 2000000
+              window: 1m
+            - limit: 100000000
+              window: 24h
+  - target:
+      kind: MaaSSubscription
+      name: team-a
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: nemotron-3-5-super-vl
+          namespace: maas-models
+          tokenRateLimits:
+            - limit: 500000
+              window: 1m
+            - limit: 20000000
+              window: 24h
+  - target:
+      kind: MaaSSubscription
+      name: team-b
+    patch: |-
+      - op: add
+        path: /spec/modelRefs/-
+        value:
+          name: nemotron-3-5-super-vl
+          namespace: maas-models
+          tokenRateLimits:
+            - limit: 200000
+              window: 1m
+            - limit: 5000000
+              window: 24h

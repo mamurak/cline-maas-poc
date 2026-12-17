@@ -21,11 +21,11 @@ metadata:
   name: inkling-2-mini
   annotations:
     # S3 credentials and endpoint for the storage-initializer init container
-    # (s3-secret-template.yaml). Without this annotation, KServe looks for secrets listed in
+    # (../s3-secret-template.yaml). Without this annotation, KServe looks for secrets listed in
     # the pod's ServiceAccount instead. Source: red-hat-data-services/kserve, commit ca4a57f8,
     # pkg/credentials/service_account_credentials.go; the annotation name comes from the
     # inferenceservice-config ConfigMap (storageSecretNameAnnotation).
-    serving.kserve.io/storageSecretName: inkling-2-mini-s3
+    serving.kserve.io/storageSecretName: model-storage-s3
 spec:
   model:
     name: inkling-2-mini

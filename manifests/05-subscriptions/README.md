@@ -18,6 +18,12 @@ Who may call which model, and with how many tokens. A user needs both:
 | `l40s/` | `gemma-4-31b-l40s` (overlay of `h200/` for a single 4x L40S node) |
 | `h200-l40s/` | `gemma-4-31b`, `gemma-4-31b-l40s` (overlay of `h200/` for `04-models/h200-l40s/`) |
 | `h200-inkling-2-mini/` | `gemma-4-31b`, `gpt-oss-120b`, `inkling-2-mini` (overlay of `h200/` for `04-models/h200/` plus `04-models/inkling-2-mini/`) |
+| `h200-nemotron-3-5-super-vl/` | `gemma-4-31b`, `gpt-oss-120b`, `nemotron-3-5-super-vl` (overlay of `h200/` for `04-models/h200/` plus `04-models/nemotron-3-5-super-vl/`) |
+
+`components/<model>/` holds one kustomize Component per additional model. Each appends the
+model to the access policy and to every subscription. The `h200-<model>/` overlays use one
+component each; to serve several additional models, write an overlay of `h200/` that lists
+all their components.
 
 The limits are examples. Size them to the number of users and the GPU capacity.
 

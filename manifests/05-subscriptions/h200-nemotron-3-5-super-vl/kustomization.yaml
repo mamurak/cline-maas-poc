@@ -1,0 +1,8 @@
+# Overlay of h200/ for 04-models/h200/ plus 04-models/nemotron-3-5-super-vl/.
+# To serve several additional models, list all their components in one overlay.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../h200
+components:
+  - ../components/nemotron-3-5-super-vl
