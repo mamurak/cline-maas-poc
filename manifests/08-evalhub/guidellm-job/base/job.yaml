@@ -44,6 +44,9 @@ spec:
                 --outputs json,csv \
                 --disable-console-interactive
           env:
+            # Model URL (your gateway host name) and model name. This file targets
+            # gemma-4-31b-l40s; ../h200/shared-prefix and ../h200/no-prefix switch both values
+            # to gemma-4-31b. Keep TARGET and MODEL first: the overlays patch by position.
             - name: TARGET
               value: https://maas.example.com/maas-models/gemma-4-31b-l40s/v1
             - name: MODEL
@@ -53,7 +56,9 @@ spec:
             # Shared-prefix workload: 80 different system prompts of 6,000 tokens, each request
             # adds 512 unique tokens and asks for 128 output tokens. The prefixes together
             # (480,000 tokens) exceed the KV cache of one replica (about 330,000 tokens on
-            # 2x L40S), so prefix-aware routing has room to make a difference.
+            # 2x L40S), so prefix-aware routing has room to make a difference. One H200
+            # replica may hold more than 480,000 tokens: check "GPU KV cache size" in the vLLM
+            # log and raise prefix_count if it does (to test, see the stage 08 README).
             - name: DATA
               value: '{"prompt_tokens": 512, "output_tokens": 128, "prefix_buckets": [{"bucket_weight": 100, "prefix_count": 80, "prefix_tokens": 6000}]}'
             # Change the seed for every run, so that each run starts with prefixes that are

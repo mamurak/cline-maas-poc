@@ -10,11 +10,16 @@ from the vLLM histograms of the model replicas. vLLM measures from the moment a 
 reaches a replica, so these values exclude the gateway and the endpoint picker. vLLM counts
 reasoning tokens, so its TTFT and inter-token latency are valid with thinking on or off.
 
+Each job's model name (model.name in the job) selects the vLLM metrics: in OpenShift AI 3.5,
+the served model name, the vLLM model_name label and the MaaS model name are the same
+(gemma-4-31b-l40s on L40S, gemma-4-31b on H200). Use --model to report one model only.
+
 Needs: oc (logged in), a user who may call the Eval Hub API in the tenant namespace and read
 the cluster monitoring (cluster-monitoring-view). Uses only `oc whoami -t` and `oc get route`.
 
-Example:
-  python3 scripts/benchmarks/evalhub-report.py --save-jobs evalhub-jobs.json
+Examples:
+  scripts/benchmarks/evalhub-report.py --save-jobs evalhub-jobs.json
+  scripts/benchmarks/evalhub-report.py --model gemma-4-31b          # H200 jobs only
 """
 
 import argparse
@@ -97,7 +102,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--tenant", default="maas-benchmarks", help="Eval Hub namespace (tenant)")
     ap.add_argument("--model-namespace", default="maas-models")
-    ap.add_argument("--model", default="gemma-4-31b-l40s", help="vLLM model_name label")
+    ap.add_argument("--model", help="report only the jobs for this model name (default: all jobs, "
+                    "each with the vLLM metrics of its own model)")
     ap.add_argument("--offset", type=float, default=5, help="seconds between GuideLLM end and completed_at")
     ap.add_argument("--cacert", help="CA file for the Eval Hub and Thanos routes (default: system trust)")
     ap.add_argument("--save-jobs", help="write the raw Eval Hub job list to this file")
@@ -114,11 +120,14 @@ def main():
         with open(args.save_jobs, "w") as f:
             json.dump(jobs, f, indent=1)
 
-    sel = f'namespace="{args.model_namespace}",model_name="{args.model}"'
     rows = []
     for job in sorted(jobs, key=lambda j: (j.get("resource") or {}).get("created_at", "")):
         if (job.get("status") or {}).get("state") != "completed":
             continue
+        model = (job.get("model") or {}).get("name")
+        if not model or (args.model and model != args.model):
+            continue
+        sel = f'namespace="{args.model_namespace}",model_name="{model}"'
         end, length = measured_window(job, args.offset)
         if end is None:
             continue
@@ -127,6 +136,7 @@ def main():
         params = (job.get("benchmarks") or [{}])[0].get("parameters", {})
         row = {
             "name": job.get("name"),
+            "model": model,
             "tags": ",".join(job.get("tags") or []),
             "concurrency": params.get("rate"),
             "end": end.isoformat(),
@@ -162,7 +172,7 @@ def main():
               f"| {fmt(r['latency_p5'], digits=1)} / {fmt(r['latency_p99'], digits=1)} "
               f"| {fmt(r['prefix_hit_rate'], 100)}% | {r['end'][11:19]} |")
     if not rows:
-        print("No completed jobs found.", file=sys.stderr)
+        print("No completed jobs found" + (f" for model {args.model}." if args.model else "."), file=sys.stderr)
 
 
 if __name__ == "__main__":
