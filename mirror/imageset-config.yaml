@@ -1,0 +1,238 @@
+# oc-mirror v2 ImageSetConfiguration for MaaS on an air-gapped OpenShift 4.22 cluster.
+#
+# What it mirrors: the operator packages of stage 00 (and their OLM dependencies, which
+# oc-mirror does not resolve on its own), and every image that a stage manifest references
+# by digest. Images that an operator brings with it (its bundle's relatedImages) need no entry.
+# See README.md in this directory for the procedure and a table of what each entry is for.
+#
+# Versions are pinned to the Subscriptions in reference/dev-cluster/operators/ and
+# manifests/06-usage-logging/logging-operator/subscription.yaml. Keep both in sync: a
+# Subscription whose startingCSV is not in the mirrored catalog never installs.
+#
+# minVersion and maxVersion are bundle versions (CSV spec.version), not CSV names. With both
+# set to the same value, exactly one bundle per package is mirrored. To allow z-stream updates,
+# raise maxVersion, mirror again and approve the new InstallPlan.
+#
+# defaultChannel: when the mirrored channel is not the package's default channel in the
+# source catalog, the filtered catalog needs a default channel of its own; otherwise oc-mirror
+# rejects the configuration ("the default channel ... was filtered out"). Set on every package
+# below where the two differ (checked against the OpenShift 4.22 catalog on the development
+# cluster, 18 December 2026).
+#
+# Sources: openshift/oc-mirror, branch release-4.22, internal/pkg/api/v2alpha1/type_config.go,
+# type_config_include.go and internal/pkg/operator/catalog_handler.go (filterPackage: no
+# dependency resolution); github.com/sherine-k/catalog-filter v0.0.5 (the filter oc-mirror
+# uses), pkg/filter/mirror-config/v1alpha1/mirror-filter.go (setDefaultChannel).
+kind: ImageSetConfiguration
+apiVersion: mirror.openshift.io/v2alpha1
+mirror:
+  # Platform release images: not needed, the cluster already exists. Example for a new
+  # cluster or an upgrade (the release is about 20 GB per version):
+  # platform:
+  #   channels:
+  #     - name: stable-4.22
+  #       minVersion: 4.22.24
+  #       maxVersion: 4.22.24
+  #   graph: true
+
+  operators:
+    - catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22
+      packages:
+        # --- Required for MaaS (stages 00 to 06) ---------------------------------------
+        # Red Hat OpenShift AI 3.5.2. Its bundle brings the OpenShift AI images: vLLM
+        # (Red Hat AI Inference 3.5.0), llm-d scheduler, KServe, maas-api and maas-controller,
+        # payload processor, Eval Hub, NeMo Guardrails server, dashboard.
+        - name: rhods-operator
+          defaultChannel: stable-3.5
+          channels:
+            - name: stable-3.5
+              minVersion: 3.5.2
+              maxVersion: 3.5.2
+        # Red Hat Connectivity Link 1.4.4 (Kuadrant) for API keys and token limits.
+        - name: rhcl-operator
+          defaultChannel: stable-1.4
+          channels:
+            - name: stable-1.4
+              minVersion: 1.4.4
+              maxVersion: 1.4.4
+        # OLM dependencies of rhcl-operator 1.4.4. OLM installs them in the same
+        # InstallPlan; versions as installed with rhcl-operator.v1.4.4 on the development cluster.
+        - name: authorino-operator
+          channels:
+            - name: stable
+              minVersion: 1.4.4
+              maxVersion: 1.4.4
+        - name: limitador-operator
+          channels:
+            - name: stable
+              minVersion: 1.4.3
+              maxVersion: 1.4.3
+        - name: dns-operator
+          channels:
+            - name: stable
+              minVersion: 1.4.3
+              maxVersion: 1.4.3
+        # OpenShift Service Mesh 3. Not subscribed by anyone: the ingress operator installs
+        # istiod for Gateway API (GatewayClass openshift-default) with the version named in
+        # its GATEWAY_API_OPERATOR_VERSION environment variable (servicemeshoperator3.v3.3.8
+        # on OpenShift 4.22.24). That version follows the OpenShift z-stream: check it with
+        #   oc get deployment ingress-operator -n openshift-ingress-operator \
+        #     -o jsonpath='{.spec.template.spec.containers[0].env}'
+        # and mirror it again after a cluster update.
+        - name: servicemeshoperator3
+          channels:
+            - name: stable
+              minVersion: 3.3.8
+              maxVersion: 3.3.8
+        - name: openshift-cert-manager-operator
+          channels:
+            - name: stable-v1
+              minVersion: 1.21.0
+              maxVersion: 1.21.0
+        - name: leader-worker-set
+          defaultChannel: stable-v1.0
+          channels:
+            - name: stable-v1.0
+              minVersion: 1.0.1
+              maxVersion: 1.0.1
+        # Node Feature Discovery: labels the GPU nodes for the NVIDIA GPU Operator.
+        - name: nfd
+          channels:
+            - name: stable
+              minVersion: 4.22.0-202611210521
+              maxVersion: 4.22.0-202611210521
+        # OpenShift AI monitoring stack (metrics, Perses dashboards).
+        - name: cluster-observability-operator
+          channels:
+            - name: stable
+              minVersion: 1.5.6
+              maxVersion: 1.5.6
+        # Required by the OpenShift AI monitoring controller as soon as metrics or traces are
+        # set, and by MaaS usage logging (OpenTelemetry collector "usage-logs").
+        - name: opentelemetry-product
+          channels:
+            - name: stable
+              minVersion: 0.158.0-202611240509
+              maxVersion: 0.158.0-202611240509
+        # LokiStack "usage" for MaaS usage logging (stage 06).
+        - name: loki-operator
+          defaultChannel: stable-6.6
+          channels:
+            - name: stable-6.6
+              minVersion: 6.6.3
+              maxVersion: 6.6.3
+
+        # --- Client: OpenShift Dev Spaces -----------------------------------------------
+        # The bundle brings the Dev Spaces images, including che-code and the Universal
+        # Developer Image (udi-rhel9). Custom workspace images are not covered.
+        - name: devspaces
+          channels:
+            - name: stable
+              minVersion: 3.31.5
+              maxVersion: 3.31.5
+        # OLM dependency of devspaces 3.31.5 (same InstallPlan on the development cluster).
+        - name: devworkspace-operator
+          channels:
+            - name: fast
+              minVersion: 1.1.1
+              maxVersion: 1.1.1
+
+        # --- Optional -------------------------------------------------------------------
+        # Optional, stage 06: Red Hat OpenShift Logging, only to forward the maas-api events
+        # and the API audit log (ClusterLogForwarder). Not a MaaS prerequisite.
+        - name: cluster-logging
+          defaultChannel: stable-6.6
+          channels:
+            - name: stable-6.6
+              minVersion: 6.6.3
+              maxVersion: 6.6.3
+        # Optional: Tempo, only for OpenShift AI tracing (DSCInitialization spec.monitoring.traces).
+        - name: tempo-product
+          channels:
+            - name: stable
+              minVersion: 0.22.0-6
+              maxVersion: 0.22.0-6
+        # Optional, stage 03 metallb/ variant: MetalLB, only if the platform has no load
+        # balancer. Not pinned (the channel head at mirror time is taken); pin it once you
+        # know the version you install.
+        - name: metallb-operator
+          channels:
+            - name: stable
+        # Optional: OpenShift GitOps, only if you apply the stages with Argo CD.
+        - name: openshift-gitops-operator
+          channels:
+            - name: latest
+              minVersion: 1.22.5
+              maxVersion: 1.22.5
+        # Not included on purpose: odf-operator and rhbk-operator. The development cluster
+        # uses them for storage and as an identity stand-in; the target environment brings
+        # its own storage and directory. Add your storage operator here if it comes from OLM.
+
+    - catalog: registry.redhat.io/redhat/certified-operator-index:v4.22
+      packages:
+        # NVIDIA GPU Operator. Its bundle lists the driver, toolkit, device plugin and DCGM
+        # images by digest. The driver toolkit image comes from the OpenShift release.
+        - name: gpu-operator-certified
+          channels:
+            - name: v26.7
+              minVersion: 26.7.3
+              maxVersion: 26.7.3
+
+  additionalImages:
+    # --- Stage 04 models (ModelCars, linux/amd64 manifests by digest, tag 3.0) -----------
+    # Gemma 4 31B FP8-block, H200. Used by manifests/04-models/h200/gemma-4-31b.yaml and
+    # manifests/04-models/h200-l40s/gemma-4-31b-h200-l40s.yaml. About 33 GB.
+    - name: registry.redhat.io/rhai/modelcar-redhatai-gemma-4-31b-it-fp8-block@sha256:45e688d4a27b9a645339d824cd3cd3a031755b4adb5c8e3e2a48dd74604a86fc
+    # gpt-oss-120b, H200 and L40S. Used by manifests/04-models/h200/gpt-oss-120b.yaml and
+    # manifests/04-models/l40s/gpt-oss-120b/gpt-oss-120b-l40s.yaml. About 65 GB.
+    - name: registry.redhat.io/rhai/modelcar-gpt-oss-120b-essential@sha256:1883d22bf85c5fffbed17dbbf4d3e2f04a4c81704465aa3071cacde26529fd2a
+    # Gemma 4 31B FP8-dynamic, L40S. Used by manifests/04-models/l40s/gemma-4-31b/,
+    # manifests/04-models/h200-l40s/ and, as the container image of the tokenizer copy Job,
+    # by manifests/08-evalhub/tokenizer/copy-job.yaml. Only needed with L40S GPUs.
+    - name: registry.redhat.io/rhai/modelcar-redhatai-gemma-4-31b-it-fp8-dynamic@sha256:8ad036577962b94ddaa7318d2784f0974519e45f2130403ef4559e372f5ba676
+
+    # --- Stage 04, optional models (not validated by Red Hat) ----------------------------
+    # Upstream community vLLM 0.35.0 (docker.io/vllm/vllm-openai:v0.35.0, linux/amd64, about
+    # 10 GB). Not a Red Hat image and not supported by Red Hat. Used by
+    # manifests/04-models/inkling-2-mini/ and manifests/04-models/nemotron-3-5-super-vl/.
+    # The model files of these models come from S3, not from the mirror.
+    - name: docker.io/vllm/vllm-openai@sha256:2bc6605febd23ee04e059289f098f85346c403fb43c674df16279ed1aeb7d9ff
+
+    # --- Stage 09, optional harm moderation ----------------------------------------------
+    # Granite Guardian 3.2 5B ModelCar (tag 3.0, linux/amd64), 1x L40S. Used by
+    # manifests/09-guardrails/granite-model/l40s/ (harm moderation path, drafted, not tested).
+    # Optional: only for the harm moderation guardrail.
+    - name: registry.redhat.io/rhai/modelcar-granite-guardian-3-2-5b@sha256:331f3819916f7ed57655348f0c14de8b27b6536ff427821d78a615de8298a47c
+
+    # --- Stage 03: PoC PostgreSQL for the MaaS API key store ----------------------------
+    # PostgreSQL 16 (Red Hat). Used by the PoC database in reference/dev-cluster/maas/postgres.yaml
+    # (to be moved into stage 03). Not needed if you use an existing PostgreSQL 14 or later.
+    # The OpenShift AI bundle lists a postgresql-16 image too, but with another digest.
+    - name: registry.redhat.io/rhel9/postgresql-16@sha256:18c881e262861c94e59de14b4723c635acc5c5d82ce59297341a2feebc3ab05e
+
+    # --- Stage 03: Gateway API proxies (safety net) --------------------------------------
+    # istiod and the gateway proxy as observed on OpenShift 4.22.24 (pods in openshift-ingress).
+    # They should be part of the servicemeshoperator3 bundle above; listed here so that the
+    # gateway starts even if they are not. To test: remove these two entries and check that
+    # oc-mirror still mirrors both digests (working-dir/dry-run/mapping.txt with --dry-run).
+    # The digests change with the OpenShift z-stream: compare after a cluster update.
+    - name: registry.redhat.io/openshift-service-mesh/istio-pilot-rhel9@sha256:0da1ad174d30c838e8195064ea07e01f30e997ad00693afffdc9b4aaeea73e7c
+    - name: registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9@sha256:c0b1b9415bd7781afb7648b9639b9927030e7e9e68a4f2af2ac35908286b5aaf
+
+    # --- Stage 08: benchmarks ------------------------------------------------------------
+    # GuideLLM provider for Eval Hub (community image v0.5.4). Used by
+    # manifests/08-evalhub/runs/provider-guidellm-mirror.json and
+    # manifests/08-evalhub/guidellm-job/base/job.yaml. Optional (benchmarks only).
+    - name: quay.io/evalhub/community-guidellm@sha256:f5b0eef6f2b46ff02feadc0cd2d69a85ff7d42bd40a0c83b7620a7b9772cab7f
+
+    # --- Samples -------------------------------------------------------------------------
+    # UBI 9 Python 3.12. Used by samples/network-troubleshooting/load-job.yaml (loads the
+    # synthetic network logs into Splunk over HEC). Optional: only if you run that sample
+    # on the cluster. Note the source registry registry.access.redhat.com: the generated
+    # ImageDigestMirrorSet covers it, any hand-written one must too.
+    - name: registry.access.redhat.com/ubi9/python-312@sha256:60c08b3414305643792fcd0eecec0060483782c382e5fff67ebdd032a55b03cb
+
+    # --- Placeholders for stages written later --------------------------------------------
+    # Stage 02 group sync CronJob: if it runs `oc adm groups sync` in a container, add the
+    # image it uses by digest here, for example:
+    # - name: registry.redhat.io/openshift4/ose-cli-rhel9@sha256:<digest>
