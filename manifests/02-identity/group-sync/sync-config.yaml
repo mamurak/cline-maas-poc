@@ -1,0 +1,49 @@
+# LDAP group sync configuration for Active Directory (schema "activeDirectory": group membership
+# comes from the memberOf attribute of the users). No secrets: the bind password is read from a
+# mounted Secret file. To test (no directory on the development cluster).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ldap-group-sync
+  namespace: ldap-group-sync
+data:
+  sync.yaml: |
+    kind: LDAPSyncConfig
+    apiVersion: v1
+    url: ldaps://<ldap-host>:636
+    insecure: false
+    bindDN: "CN=svc-openshift-ldap,OU=Service Accounts,DC=corp,DC=example,DC=com"
+    bindPassword:
+      file: /etc/ldap-bind/bindPassword
+    ca: /etc/ldap-ca/ca.crt
+    # Directory group DN -> OpenShift group name. The OpenShift names are the ones stages 02 (auth)
+    # and 05 (subscriptions) use. Without a mapping, the group would be named after its cn.
+    groupUIDNameMapping:
+      "CN=maas-rhoai-admins,OU=Groups,DC=corp,DC=example,DC=com": rhoai-admins
+      "CN=maas-admins,OU=Groups,DC=corp,DC=example,DC=com": admins
+      "CN=maas-team-a,OU=Groups,DC=corp,DC=example,DC=com": team-a
+      "CN=maas-team-b,OU=Groups,DC=corp,DC=example,DC=com": team-b
+    activeDirectory:
+      usersQuery:
+        baseDN: "DC=corp,DC=example,DC=com"
+        scope: sub
+        derefAliases: never
+        # Enabled user objects only, as in the identity provider filter.
+        filter: "(&(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
+        # Paged search; AD returns at most 1000 entries per page by default.
+        pageSize: 500
+      # Must match preferredUsername of the identity provider (ldap/oauth.yaml), so that synced
+      # group members are the same users that log in.
+      userNameAttributes:
+        - sAMAccountName
+      # Direct membership only. Nested groups need the augmentedActiveDirectory schema or a
+      # matching-rule-in-chain filter (see NOTES.md).
+      groupMembershipAttributes:
+        - memberOf
+  # Only these directory groups are synced (one DN per line). Keep it equal to the keys of
+  # groupUIDNameMapping.
+  whitelist.txt: |
+    CN=maas-rhoai-admins,OU=Groups,DC=corp,DC=example,DC=com
+    CN=maas-admins,OU=Groups,DC=corp,DC=example,DC=com
+    CN=maas-team-a,OU=Groups,DC=corp,DC=example,DC=com
+    CN=maas-team-b,OU=Groups,DC=corp,DC=example,DC=com

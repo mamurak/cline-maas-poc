@@ -1,0 +1,34 @@
+# Cluster Observability Operator. OpenShift AI needs it for DSCInitialization metrics
+# (MonitoringStack, ThanosQuerier, Perses). Stage 06 uses its logging console plugin.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-cluster-observability-operator
+  labels:
+    # Lets the cluster monitoring stack scrape the operator metrics.
+    openshift.io/cluster-monitoring: "true"
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: openshift-cluster-observability-operator
+  namespace: openshift-cluster-observability-operator
+spec:
+  # No targetNamespaces: the operator watches all namespaces.
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: cluster-observability-operator
+  namespace: openshift-cluster-observability-operator
+spec:
+  name: cluster-observability-operator
+  channel: stable
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: cluster-observability-operator.v1.5.6
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

@@ -1,0 +1,10 @@
+# Template only, not part of kustomization.yaml. The same CA chain as ldap/ca-configmap-template.yaml:
+#   oc create configmap ldap-ca -n ldap-group-sync --from-file=ca.crt=<ad-ca-chain.pem>
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ldap-ca
+  namespace: ldap-group-sync
+data:
+  ca.crt: |
+    <PEM CA chain of the LDAPS server certificates>

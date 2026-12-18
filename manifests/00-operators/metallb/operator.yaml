@@ -1,0 +1,33 @@
+# Optional. MetalLB Operator, only for 03-gateway-maas/gateway/metallb. Create the MetalLB instance
+# afterwards (see the stage 03 README). The CSV version follows the OpenShift z-stream: pick the one
+# in your mirrored catalog. Not installed on the development cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: metallb-system
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: metallb-system
+  namespace: metallb-system
+spec:
+  targetNamespaces:
+    - metallb-system
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: metallb-operator
+  namespace: metallb-system
+spec:
+  name: metallb-operator
+  channel: stable
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: metallb-operator.v4.22.0-202612090832
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

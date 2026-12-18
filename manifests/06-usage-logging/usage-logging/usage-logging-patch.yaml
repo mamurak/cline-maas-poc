@@ -1,0 +1,11 @@
+# Merge patch for the MaaS Config "default" (cluster-scoped, created by the OpenShift AI operator).
+# Not a kustomize resource. Apply after the LokiStack "usage" is Ready:
+#   oc patch config.maas.opendatahub.io default --type merge \
+#     --patch-file manifests/06-usage-logging/usage-logging/usage-logging-patch.yaml
+#
+# The MaaS controller then creates the EnvoyFilter maas-model-access-logs (gateway access log via
+# OpenTelemetry), the collector usage-logs, the tenancy proxy and two Perses dashboards.
+# Personal data: every record carries the user ID, groups, subscription and token counts (no
+# prompt content). The CRD defaults to false and asks for a data protection check before enabling.
+spec:
+  usageLogging: true

@@ -1,0 +1,33 @@
+# cert-manager Operator for Red Hat OpenShift. The OpenShift AI GitOps chart lists it as a
+# dependency of KServe and of Leader Worker Set. The operator creates its CertManager instance
+# "cluster" itself.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager-operator
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: cert-manager-operator
+  namespace: cert-manager-operator
+spec:
+  targetNamespaces:
+    - cert-manager-operator
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-cert-manager-operator
+  namespace: cert-manager-operator
+spec:
+  name: openshift-cert-manager-operator
+  channel: stable-v1
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: cert-manager-operator.v1.21.0
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

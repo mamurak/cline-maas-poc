@@ -1,0 +1,18 @@
+# Clients use postgres.redhat-ods-applications.svc:5432 (fully qualified, see
+# ../maas-db-config-secret-template.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+    purpose: poc
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      protocol: TCP
+      targetPort: 5432

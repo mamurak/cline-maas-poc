@@ -1,0 +1,15 @@
+# Partial object: the dashboard component creates odh-dashboard-config with many more fields.
+# `oc apply` sets only the field below and keeps the rest (expect a warning about the missing
+# last-applied annotation on the first apply).
+apiVersion: opendatahub.io/v1alpha
+kind: OdhDashboardConfig
+metadata:
+  name: odh-dashboard-config
+  namespace: redhat-ods-applications
+  annotations:
+    # Argo CD only: never delete this operator-created object.
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  dashboardConfig:
+    # Shows the MaaS pages (API keys, models) in the dashboard.
+    modelAsService: true

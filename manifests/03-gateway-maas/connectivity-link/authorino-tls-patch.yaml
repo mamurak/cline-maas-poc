@@ -1,0 +1,16 @@
+# Merge patch for the Authorino resource that the Kuadrant operator creates. Not a kustomize
+# resource. Apply after the Service annotation (stage README, Apply, step 3):
+#   oc patch authorino authorino -n kuadrant-system --type merge \
+#     --patch-file manifests/03-gateway-maas/connectivity-link/authorino-tls-patch.yaml
+#
+# TLS on Authorino's gRPC listener: the MaaS gateway talks TLS to Authorino (the OpenShift AI
+# operator creates the EnvoyFilter for that, see the Gateway annotation
+# security.opendatahub.io/authorino-tls-bootstrap). The MaaS controller warns if no Authorino
+# has listener.tls.enabled with a certSecretRef. The Secret comes from the service CA operator
+# through the serving-cert annotation on the Service.
+spec:
+  listener:
+    tls:
+      enabled: true
+      certSecretRef:
+        name: authorino-server-cert

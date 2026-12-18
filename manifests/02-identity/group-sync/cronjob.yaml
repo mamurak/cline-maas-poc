@@ -1,0 +1,74 @@
+# Runs the LDAP group sync every hour with the ldap-group-sync ServiceAccount.
+# Image: the OpenShift CLI ("oc") image of the cluster release, by digest (set in
+# kustomization.yaml). It is part of the release payload, so the mirror already has it; see
+# NOTES.md for the choice.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ldap-group-sync
+  namespace: ldap-group-sync
+spec:
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+          serviceAccountName: ldap-group-sync
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              image: ocp-cli
+              command:
+                - /bin/bash
+                - -c
+                - >-
+                  oc adm groups sync
+                  --sync-config=/etc/ldap-sync/sync.yaml
+                  --whitelist=/etc/ldap-sync/whitelist.txt
+                  --confirm
+              env:
+                # oc writes its cache under $HOME; the random UID has no writable home.
+                - name: HOME
+                  value: /tmp
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: config
+                  mountPath: /etc/ldap-sync
+                  readOnly: true
+                - name: bind-password
+                  mountPath: /etc/ldap-bind
+                  readOnly: true
+                - name: ca
+                  mountPath: /etc/ldap-ca
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: ldap-group-sync
+            - name: bind-password
+              secret:
+                # bind-password-secret-template.yaml
+                secretName: ldap-bind-password
+            - name: ca
+              configMap:
+                # ca-configmap-template.yaml
+                name: ldap-ca

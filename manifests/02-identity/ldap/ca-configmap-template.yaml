@@ -1,0 +1,12 @@
+# Template only, not part of kustomization.yaml. Create the ConfigMap with
+#   oc create configmap ldap-ca -n openshift-config --from-file=ca.crt=<ad-ca-chain.pem>
+# The key must be ca.crt: the PEM chain of the CA that issued the domain controllers' LDAPS
+# certificates.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ldap-ca
+  namespace: openshift-config
+data:
+  ca.crt: |
+    <PEM CA chain of the LDAPS server certificates>

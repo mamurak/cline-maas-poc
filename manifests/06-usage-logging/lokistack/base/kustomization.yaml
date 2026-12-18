@@ -1,0 +1,6 @@
+# LokiStack "usage" with an S3 endpoint whose certificate is trusted by the default trust store.
+# For an internal CA use ../custom-ca instead. Create the Secret loki-usage-s3 first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - lokistack.yaml

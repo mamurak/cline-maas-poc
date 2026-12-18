@@ -15,7 +15,7 @@ spec:
   channel: stable-6.6
   installPlanApproval: Manual
   name: cluster-logging
-  # Replace with the name of the mirrored catalog source (oc get catalogsource -n openshift-marketplace).
+  # Set in 00-operators/catalog-source (the name of the mirrored catalog source).
   source: redhat-operators
   sourceNamespace: openshift-marketplace
   # Latest 6.6 CSV in the OpenShift 4.22 catalog when this was written. Check the mirrored catalog:

@@ -1,0 +1,36 @@
+[
+  {
+    "op": "add",
+    "path": "/spec/identityProviders/-",
+    "value": {
+      "name": "corp-ad",
+      "type": "LDAP",
+      "mappingMethod": "claim",
+      "ldap": {
+        "url": "ldaps://<ldap-host>:636/DC=corp,DC=example,DC=com?sAMAccountName?sub?(&(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
+        "insecure": false,
+        "bindDN": "CN=svc-openshift-ldap,OU=Service Accounts,DC=corp,DC=example,DC=com",
+        "bindPassword": {
+          "name": "ldap-bind-password"
+        },
+        "ca": {
+          "name": "ldap-ca"
+        },
+        "attributes": {
+          "id": [
+            "dn"
+          ],
+          "preferredUsername": [
+            "sAMAccountName"
+          ],
+          "name": [
+            "displayName"
+          ],
+          "email": [
+            "mail"
+          ]
+        }
+      }
+    }
+  }
+]

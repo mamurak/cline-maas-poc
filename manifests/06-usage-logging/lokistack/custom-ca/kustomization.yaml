@@ -1,0 +1,18 @@
+# ../base plus trust for an S3 endpoint with an internal CA. Create the ConfigMap loki-usage-s3-ca
+# from the template first (same namespace as the LokiStack).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      group: loki.grafana.com
+      kind: LokiStack
+      name: usage
+    patch: |-
+      - op: add
+        path: /spec/storage/tls
+        value:
+          caName: loki-usage-s3-ca
+          # Key in the ConfigMap; the operator default is service-ca.crt.
+          caKey: ca.crt

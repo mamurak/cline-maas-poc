@@ -1,0 +1,17 @@
+# Red Hat OpenShift Dev Spaces, the client IDE for Cline. Installed into openshift-operators. OLM
+# adds the DevWorkspace operator as a dependency. The CheCluster is not part of this stage.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: devspaces
+  namespace: openshift-operators
+spec:
+  name: devspaces
+  channel: stable
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: devspacesoperator.v3.31.5
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

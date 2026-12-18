@@ -1,0 +1,21 @@
+# Merge patch for the MaasTenantConfig default-tenant that the MaaS controller creates in
+# models-as-a-service. Not a kustomize resource:
+#   oc patch maastenantconfig default-tenant -n models-as-a-service --type merge \
+#     --patch-file manifests/03-gateway-maas/maas-telemetry/telemetry-patch.yaml
+#
+# enabled must be set explicitly: the CRD shows true as default, but the controller treats an
+# unset value as off (models-as-a-service, branch rhoai-3.5, maas-controller/pkg/platform/
+# tenantreconcile/postrender.go, isTelemetryEnabled). The controller then creates the Kuadrant
+# TelemetryPolicy maas-telemetry and the Istio Telemetry latency-per-subscription in
+# openshift-ingress, and the Limitador metrics carry subscription, model and organization labels.
+spec:
+  telemetry:
+    enabled: true
+    metrics:
+      captureModelUsage: true
+      captureOrganization: true
+      captureGroup: false
+      # Adds a "user" label (the user ID) to the Limitador metrics. Personal data: decide per
+      # environment with your data protection officer. false is the CRD default; the development
+      # cluster runs true. Usage logging (stage 06) records the user per request regardless.
+      captureUser: false

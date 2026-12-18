@@ -1,0 +1,34 @@
+# Sets the catalog source of every Subscription in one place. Every operator directory of this
+# stage (and 06-usage-logging/logging-operator) includes this Component.
+#
+# Mirrored catalogs often have another name than the default ones. List them with
+#   oc get catalogsource -n openshift-marketplace
+# and replace the two values below:
+#   redhat-operators     catalog with the Red Hat operators (all Subscriptions);
+#                        oc-mirror v2 generates cs-redhat-operator-index-v4-22
+#   certified-operators  catalog with the certified operators (only the NVIDIA GPU Operator);
+#                        oc-mirror v2 generates cs-certified-operator-index-v4-22
+# Keep the defaults if you renamed the mirrored catalog sources to these names (after
+# disabling the default catalog sources).
+# The patches run in order: the second one overrides the first for the GPU Operator.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      group: operators.coreos.com
+      kind: Subscription
+    patch: |-
+      - op: replace
+        path: /spec/source
+        value: redhat-operators
+      - op: replace
+        path: /spec/sourceNamespace
+        value: openshift-marketplace
+  - target:
+      group: operators.coreos.com
+      kind: Subscription
+      name: gpu-operator-certified
+    patch: |-
+      - op: replace
+        path: /spec/source
+        value: certified-operators

@@ -1,0 +1,22 @@
+# Optional: ../dsci plus distributed tracing. Apply instead of ../dsci, after the Tempo operator
+# (00-operators/tempo) is Succeeded.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../dsci
+  - traces-writer-rbac.yaml
+patches:
+  - target:
+      kind: DSCInitialization
+      name: default-dsci
+    patch: |-
+      # The operator creates a TempoMonolithic with OpenShift multitenancy (tenant
+      # redhat-ods-monitoring) on a 10Gi volume, a traces pipeline from its collector to Tempo,
+      # and an Instrumentation. Values are the operator defaults.
+      - op: add
+        path: /spec/monitoring/traces
+        value:
+          sampleRatio: "0.1"
+          storage:
+            backend: pv
+            retention: 2160h

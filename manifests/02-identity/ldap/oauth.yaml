@@ -1,0 +1,46 @@
+# OAuth "cluster" with ONE identity provider: Active Directory over LDAPS.
+#
+# WARNING: applying this object REPLACES spec.identityProviders, so every other identity provider
+# of the cluster is removed. Use it only on a cluster without other providers, or when Argo CD
+# owns the OAuth object (then list every provider here). To add LDAP next to existing providers,
+# use identity-provider-patch.json instead (see the stage README).
+#
+# To test (no directory on the development cluster): login with a directory account.
+apiVersion: config.openshift.io/v1
+kind: OAuth
+metadata:
+  name: cluster
+spec:
+  identityProviders:
+    # The name is shown on the login page and is part of each user's identity
+    # (<name>:<id>). Changing it later creates new identities for every user.
+    - name: corp-ad
+      type: LDAP
+      # claim: the OpenShift user name is the preferredUsername attribute (sAMAccountName).
+      # The group sync must produce the same user names (userNameAttributes in group-sync).
+      mappingMethod: claim
+      ldap:
+        # ldaps:// on port 636. Base DN, search attribute (sAMAccountName), scope, and a filter
+        # that admits only enabled user objects. To admit only members of the MaaS groups, add
+        # (memberOf=<group DN>) clauses to the filter.
+        url: "ldaps://<ldap-host>:636/DC=corp,DC=example,DC=com?sAMAccountName?sub?(&(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
+        insecure: false
+        # Service account for the user search; read-only directory access is enough.
+        bindDN: "CN=svc-openshift-ldap,OU=Service Accounts,DC=corp,DC=example,DC=com"
+        bindPassword:
+          # Secret in openshift-config, key bindPassword (bind-password-secret-template.yaml).
+          name: ldap-bind-password
+        ca:
+          # ConfigMap in openshift-config, key ca.crt (ca-configmap-template.yaml).
+          name: ldap-ca
+        attributes:
+          # The DN identifies the user. It changes when the account moves to another OU, which
+          # creates a new identity; objectGUID avoids that but is binary (to test).
+          id:
+            - dn
+          preferredUsername:
+            - sAMAccountName
+          name:
+            - displayName
+          email:
+            - mail

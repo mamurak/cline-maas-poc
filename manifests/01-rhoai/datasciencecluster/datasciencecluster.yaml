@@ -1,0 +1,75 @@
+# DataScienceCluster scoped to this repository: model serving with KServe (llm-d), MaaS, the
+# dashboard (API keys) and TrustyAI (Eval Hub in stage 08, NeMo Guardrails in stage 09).
+# Everything else is Removed. The reasons per component are in the stage NOTES.md.
+#
+# Order: MaaS needs the Gateway openshift-ingress/maas-default-gateway, Connectivity Link and
+# the database Secret (stage 03). Apply this file after those steps; applied earlier, the
+# condition ModelsAsAServiceReady stays False until they exist.
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+  annotations:
+    # Argo CD only: deleting the Application must not remove OpenShift AI.
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  components:
+    # MaaS: API keys, subscriptions, token limits, usage telemetry.
+    aigateway:
+      managementState: Managed
+      modelsAsAService:
+        managementState: Managed
+      batchGateway:
+        managementState: Removed
+    # The OpenShift AI dashboard: users create and revoke their MaaS API keys here.
+    dashboard:
+      managementState: Managed
+    # LLMInferenceService (llm-d, vLLM) for the models in stage 04.
+    kserve:
+      managementState: Managed
+      # Console dashboards for LLMInferenceService metrics, as on the development cluster.
+      enableLLMInferenceServiceConsoleDashboards: true
+      rawDeploymentServiceConfig: Headless
+      # Deprecated location of MaaS; MaaS is enabled under aigateway. Must stay Removed.
+      modelsAsService:
+        managementState: Removed
+      nim:
+        managementState: Removed
+      modelCache:
+        managementState: Removed
+      wva:
+        managementState: Removed
+    # Eval Hub (stage 08) and NeMo Guardrails (stage 09). LM-Eval may neither run code from
+    # the evaluated tasks nor download datasets (air-gapped).
+    trustyai:
+      managementState: Managed
+      eval:
+        lmeval:
+          permitCodeExecution: deny
+          permitOnline: deny
+    aipipelines:
+      managementState: Removed
+    feastoperator:
+      managementState: Removed
+    kueue:
+      managementState: Removed
+    llamastackoperator:
+      managementState: Removed
+    mcplifecycleoperator:
+      managementState: Removed
+    mlflowoperator:
+      managementState: Removed
+    modelregistry:
+      managementState: Removed
+    ogx:
+      managementState: Removed
+    ray:
+      managementState: Removed
+    sparkoperator:
+      managementState: Removed
+    trainer:
+      managementState: Removed
+    trainingoperator:
+      managementState: Removed
+    workbenches:
+      managementState: Removed

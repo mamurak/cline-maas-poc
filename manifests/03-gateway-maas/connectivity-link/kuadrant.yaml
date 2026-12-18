@@ -1,0 +1,26 @@
+# Kuadrant instance of Red Hat Connectivity Link. The Kuadrant operator then creates Authorino
+# (API key and token checks) and Limitador (token limits) in this namespace.
+#
+# Namespace kuadrant-system: the MaaS setup and the OpenShift AI operator use this name (the
+# operator binds the OpenShift AI administrator group to a role there).
+#
+# After Kuadrant is Ready, three manual steps on operator-created objects follow (stage README,
+# Apply, step 3): the serving-cert annotation on the Authorino Service, the TLS listener on the
+# Authorino resource (authorino-tls-patch.yaml), and the CA environment on the authorino
+# Deployment. Do not create the annotated Service here: the Authorino operator takes over a
+# pre-created Service and removes the annotation (observed with Connectivity Link 1.4.4).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kuadrant-system
+---
+apiVersion: kuadrant.io/v1beta1
+kind: Kuadrant
+metadata:
+  name: kuadrant
+  namespace: kuadrant-system
+spec:
+  observability:
+    # Monitors for the Kuadrant components (Authorino, Limitador, gateway), as on the
+    # development cluster.
+    enable: true

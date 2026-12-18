@@ -1,0 +1,15 @@
+# All operators the MaaS platform of this repository needs, in one apply. Optional operators
+# are applied separately: ../tempo (tracing), ../metallb (gateway/metallb) and ../devspaces
+# (client IDE). The logging operator for audit forwarding is in 06-usage-logging/logging-operator.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../nfd
+  - ../gpu-operator
+  - ../cert-manager
+  - ../leader-worker-set
+  - ../connectivity-link
+  - ../cluster-observability
+  - ../opentelemetry
+  - ../loki
+  - ../openshift-ai
