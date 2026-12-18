@@ -1,6 +1,8 @@
 # Copies the tokenizer from the model's ModelCar image (already mirrored) to the PVC, under
 # gemma-4-31b/. Runs on a GPU node, where the image is already cached, so that the 33 GB
 # image is not pulled again. It does not request a GPU.
+# This file uses the L40S model (FP8-dynamic ModelCar, L40S node). For a cluster with H200
+# GPUs only, apply ../tokenizer-h200 instead (FP8-block ModelCar, H200 node).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -18,7 +20,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: copy
-          # Same image and digest as the model in stage 04.
+          # Same image and digest as gemma-4-31b-l40s in stage 04 (l40s/gemma-4-31b/).
           image: registry.redhat.io/rhai/modelcar-redhatai-gemma-4-31b-it-fp8-dynamic@sha256:8ad036577962b94ddaa7318d2784f0974519e45f2130403ef4559e372f5ba676
           command:
             - sh

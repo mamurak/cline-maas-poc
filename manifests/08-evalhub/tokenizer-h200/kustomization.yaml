@@ -1,0 +1,32 @@
+# Tokenizer copy for a cluster with H200 GPUs only (stage 04 h200/). Same Job and PVC as
+# ../tokenizer, but the Job copies from the FP8-block ModelCar of gemma-4-31b and runs on an
+# H200 node, where that image is already cached. It does not request a GPU.
+#
+# The files land in the same PVC directory (gemma-4-31b/), and the Eval Hub job templates and
+# the plain GuideLLM Job use them for both Gemma deployments: on Hugging Face, the tokenizer
+# files of RedHatAI/gemma-4-31B-it-FP8-block and -FP8-dynamic are identical, and config.json
+# differs only in quantization_config, which tokenization does not use. To test: the two
+# ModelCar images carry the same files (compare sha256sum of the copied files).
+# NOT validated on H200 hardware (to test).
+#
+# This directory sits next to ../tokenizer, not inside it: kustomize does not accept a parent
+# directory as a base.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../tokenizer
+patches:
+  - target:
+      kind: Job
+      name: copy-tokenizer-gemma-4-31b
+    patch: |-
+      - op: test
+        path: /spec/template/spec/containers/0/name
+        value: copy
+      # Same image and digest as gemma-4-31b in ../../04-models/h200/gemma-4-31b.yaml.
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: registry.redhat.io/rhai/modelcar-redhatai-gemma-4-31b-it-fp8-block@sha256:45e688d4a27b9a645339d824cd3cd3a031755b4adb5c8e3e2a48dd74604a86fc
+      - op: replace
+        path: /spec/template/spec/nodeSelector/nvidia.com~1gpu.product
+        value: NVIDIA-H200

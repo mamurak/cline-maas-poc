@@ -1,0 +1,7 @@
+# No-prefix control workload (../../no-prefix) against gemma-4-31b on H200.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../no-prefix
+components:
+  - ../model

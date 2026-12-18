@@ -1,0 +1,24 @@
+# Points the plain GuideLLM Job at gemma-4-31b (stage 04 h200/, or the stage 07 h200/
+# overlays) instead of gemma-4-31b-l40s. Used by ../shared-prefix and ../no-prefix.
+# Set the gateway host name here, as in ../../base/job.yaml.
+# The tokenizer on the PVC (gemma-4-31b/) is the same for both Gemma deployments (see
+# ../../../tokenizer-h200). NOT validated on H200 hardware (to test).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: Job
+    patch: |-
+      # The test operations fail the build if the env order in ../../base/job.yaml changes.
+      - op: test
+        path: /spec/template/spec/containers/0/env/0/name
+        value: TARGET
+      - op: test
+        path: /spec/template/spec/containers/0/env/1/name
+        value: MODEL
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: https://maas.example.com/maas-models/gemma-4-31b/v1
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: gemma-4-31b

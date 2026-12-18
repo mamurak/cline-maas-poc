@@ -1,13 +1,13 @@
 {
-  "name": "gemma-4-31b-l40s-no-prefix-c@RATE@-@PICKER@",
-  "description": "GuideLLM, no-prefix workload, @RATE@ concurrent requests, endpoint picker @PICKER@",
+  "name": "@MODEL@-no-prefix-c@RATE@-@PICKER@",
+  "description": "GuideLLM, no-prefix workload, model @MODEL@, @RATE@ concurrent requests, endpoint picker @PICKER@",
   "tags": [
     "@PICKER@",
     "no-prefix"
   ],
   "model": {
-    "url": "https://maas.example.com/maas-models/gemma-4-31b-l40s/v1",
-    "name": "gemma-4-31b-l40s",
+    "url": "https://maas.example.com/maas-models/@MODEL@/v1",
+    "name": "@MODEL@",
     "auth": {
       "secret_ref": "maas-api-key"
     }

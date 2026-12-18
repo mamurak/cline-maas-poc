@@ -1,0 +1,32 @@
+# Gemma 4 H200 (stage 04 h200/) with the "intelligent" endpoint picker configuration.
+# Switching between ../random and ../intelligent restarts only the scheduler pod.
+#
+# Kustomize cannot include a single file from another directory, so this overlay includes the
+# whole stage 04 h200/ directory: it also applies gpt-oss-120b, unchanged (1x H200). The
+# patches below change only gemma-4-31b.
+# GPU need while this overlay is applied: 2x H200 for gemma-4-31b plus 1x H200 for
+# gpt-oss-120b. NOT validated on H200 hardware (to test).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../04-models/h200
+  - ../scheduler-configs
+patches:
+  - target:
+      kind: LLMInferenceService
+      name: gemma-4-31b
+    patch: |-
+      # Two replicas (1x H200 each) for the comparison: with one replica there is nothing to
+      # route between. Stage 04 h200/ runs one replica.
+      - op: test
+        path: /spec/replicas
+        value: 1
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: add
+        path: /spec/router/scheduler/config
+        value:
+          ref:
+            name: gemma-4-31b-scheduler
+            key: intelligent
