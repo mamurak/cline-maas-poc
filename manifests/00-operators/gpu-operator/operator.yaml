@@ -1,0 +1,35 @@
+# NVIDIA GPU Operator (certified catalog): driver, device plugin, DCGM exporter. The instance
+# (ClusterPolicy) is in ../gpu-instances.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nvidia-gpu-operator
+  labels:
+    # Lets the cluster monitoring stack scrape the operator metrics.
+    openshift.io/cluster-monitoring: "true"
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: nvidia-gpu-operator
+  namespace: nvidia-gpu-operator
+spec:
+  targetNamespaces:
+    - nvidia-gpu-operator
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: gpu-operator-certified
+  namespace: nvidia-gpu-operator
+spec:
+  name: gpu-operator-certified
+  channel: v26.7
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: gpu-operator-certified.v26.7.3
+  # Set for all Subscriptions in ../catalog-source.
+  source: certified-operators
+  sourceNamespace: openshift-marketplace

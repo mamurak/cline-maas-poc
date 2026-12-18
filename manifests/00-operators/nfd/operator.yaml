@@ -1,0 +1,33 @@
+# Node Feature Discovery: labels nodes with their PCI devices, so that the GPU Operator finds the
+# NVIDIA GPUs. The CSV version follows the OpenShift z-stream: pick the one in your mirrored catalog
+# for your OpenShift version.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-nfd
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: openshift-nfd
+  namespace: openshift-nfd
+spec:
+  targetNamespaces:
+    - openshift-nfd
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: nfd
+  namespace: openshift-nfd
+spec:
+  name: nfd
+  channel: stable
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: nfd.4.22.0-202612081239
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

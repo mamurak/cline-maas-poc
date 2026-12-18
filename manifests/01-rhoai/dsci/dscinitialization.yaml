@@ -1,0 +1,32 @@
+# DSCInitialization. The operator creates default-dsci on startup; applying this file sets the
+# fields below on that object (there can be only one, and the name must stay default-dsci).
+apiVersion: dscinitialization.opendatahub.io/v2
+kind: DSCInitialization
+metadata:
+  name: default-dsci
+  annotations:
+    # Argo CD only: never delete this operator-created object when the Application is deleted.
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  # Immutable after the first reconcile. MaaS, the dashboard and the PoC PostgreSQL use it.
+  applicationsNamespace: redhat-ods-applications
+  monitoring:
+    managementState: Managed
+    # The MaaS monitoring namespace: Perses dashboards, OpenTelemetry collector, and the
+    # LokiStack "usage" of stage 06.
+    namespace: redhat-ods-monitoring
+    # Metrics: the operator creates a MonitoringStack, a ThanosQuerier, Perses and an
+    # OpenTelemetry collector that scrapes MaaS, Limitador and the models. Needs the Cluster
+    # Observability Operator and OpenTelemetry (stage 00). Values are the operator defaults.
+    # The Prometheus volume uses the default storage class.
+    metrics:
+      replicas: 1
+      storage:
+        size: 5Gi
+        retention: 90d
+    # Traces: see ../tracing (optional, needs the Tempo operator).
+  trustedCABundle:
+    managementState: Managed
+    # PEM bundle of additional CAs that OpenShift AI components trust, for example the CA of an
+    # internal S3 endpoint. Empty: only the cluster-wide trusted CA bundle.
+    customCABundle: ""

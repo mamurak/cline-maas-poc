@@ -1,0 +1,32 @@
+# Red Hat OpenShift AI operator. stable-3.5 stays on the 3.5 z-stream; the manual approval keeps
+# 3.5.2 until you approve an upgrade. The operator creates the DSCInitialization default-dsci
+# itself; stage 01 configures it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: redhat-ods-operator
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: redhat-ods-operator
+  namespace: redhat-ods-operator
+spec:
+  # No targetNamespaces: the operator watches all namespaces.
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhods-operator
+  namespace: redhat-ods-operator
+spec:
+  name: rhods-operator
+  channel: stable-3.5
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: rhods-operator.3.5.2
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

@@ -1,0 +1,14 @@
+# WARNING: applying this file REPLACES the whole cluster monitoring configuration (config.yaml
+# is one value). If the ConfigMap already exists, merge instead (see the stage README).
+#
+# User workload monitoring scrapes the ServiceMonitors and PodMonitors in user namespaces, for
+# example the vLLM and scheduler metrics of the models. Stage 07 and the benchmark report read
+# them from the cluster Thanos Querier. The OpenShift AI monitoring stack does not depend on it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: openshift-monitoring
+data:
+  config.yaml: |
+    enableUserWorkload: true

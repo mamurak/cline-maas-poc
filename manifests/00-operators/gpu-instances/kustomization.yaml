@@ -1,0 +1,6 @@
+# Apply after the NFD and GPU Operator CSVs are Succeeded (the CRDs come with the operators).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - nodefeaturediscovery.yaml
+  - clusterpolicy.yaml

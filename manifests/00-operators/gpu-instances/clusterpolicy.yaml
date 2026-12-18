@@ -1,0 +1,114 @@
+# NVIDIA ClusterPolicy as on the development cluster (GPU Operator 26.7.3, L40S). It is the
+# operator's default policy; the values worth checking for your environment are commented.
+# Images are not set, so the operator uses the images from its CSV (mirrored with the operator).
+apiVersion: nvidia.com/v1
+kind: ClusterPolicy
+metadata:
+  name: gpu-cluster-policy
+spec:
+  ccManager:
+    enabled: true
+  cdi:
+    default: false
+    enabled: true
+    nriPluginEnabled: false
+  daemonsets:
+    rollingUpdate:
+      maxUnavailable: '1'
+    updateStrategy: RollingUpdate
+  dcgm:
+    enabled: true
+  # Exports GPU metrics; the ServiceMonitor lets cluster monitoring scrape them.
+  dcgmExporter:
+    config:
+      name: ''
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  devicePlugin:
+    config:
+      default: ''
+      name: ''
+    enabled: true
+    mps:
+      root: /run/nvidia/mps
+  # The driver container builds the kernel modules with the OpenShift Driver Toolkit image of
+  # the cluster release (use_ocp_driver_toolkit below). The driver image comes from the CSV, the
+  # toolkit image from the release payload: both must be in the mirror.
+  driver:
+    certConfig:
+      name: ''
+    enabled: true
+    kernelModuleConfig:
+      name: ''
+    kernelModuleType: auto
+    licensingConfig:
+      nlsEnabled: true
+      secretName: ''
+    repoConfig:
+      configMapName: ''
+    upgradePolicy:
+      # The operator upgrades the driver node by node, one at a time.
+      autoUpgrade: true
+      drain:
+        deleteEmptyDir: false
+        enable: false
+        force: false
+        timeoutSeconds: 300
+      maxParallelUpgrades: 1
+      maxUnavailable: 25%
+      podDeletion:
+        deleteEmptyDir: false
+        force: false
+        timeoutSeconds: 300
+      waitForCompletion:
+        timeoutSeconds: 0
+    useNvidiaDriverCRD: false
+    virtualTopology:
+      config: ''
+  gdrcopy:
+    enabled: false
+  gds:
+    enabled: false
+  gfd:
+    enabled: true
+  hostPaths:
+    kubeletRootDir: /var/lib/kubelet
+  kataManager:
+    config:
+      artifactsDir: /opt/nvidia-gpu-operator/artifacts/runtimeclasses
+  kataSandboxDevicePlugin:
+    enabled: true
+  # MIG is disabled on all GPUs (migManager default all-disabled); each GPU is one
+  # nvidia.com/gpu resource.
+  mig:
+    strategy: single
+  migManager:
+    config:
+      default: all-disabled
+    enabled: true
+  nodeStatusExporter:
+    enabled: true
+  operator:
+    runtimeClass: nvidia
+    use_ocp_driver_toolkit: true
+  sandboxDevicePlugin:
+    enabled: true
+  sandboxWorkloads:
+    defaultWorkload: container
+    enabled: false
+    mode: kubevirt
+  toolkit:
+    enabled: true
+    installDir: /usr/local/nvidia
+  validator:
+    plugin:
+      env: []
+  vfioManager:
+    enabled: true
+  vgpuDeviceManager:
+    config:
+      default: default
+    enabled: true
+  vgpuManager:
+    enabled: false

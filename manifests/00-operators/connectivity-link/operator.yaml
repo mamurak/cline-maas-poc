@@ -1,0 +1,18 @@
+# Red Hat Connectivity Link (Kuadrant, Authorino, Limitador). Installed into openshift-operators,
+# which already has the global OperatorGroup. OLM adds the Authorino, Limitador and DNS operators
+# as dependencies. The Kuadrant instance is in 03-gateway-maas/connectivity-link.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhcl-operator
+  namespace: openshift-operators
+spec:
+  name: rhcl-operator
+  channel: stable-1.4
+  # Manual: OLM installs startingCSV only after you approve its InstallPlan, and it waits for
+  # approval again before every upgrade. Versions stay as tested until you decide otherwise.
+  installPlanApproval: Manual
+  startingCSV: rhcl-operator.v1.4.4
+  # Set for all Subscriptions in ../catalog-source.
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

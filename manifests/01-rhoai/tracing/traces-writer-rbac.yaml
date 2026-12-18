@@ -1,0 +1,33 @@
+# Workaround, not validated by Red Hat. The OpenShift AI collector authenticates to the Tempo
+# gateway with its ServiceAccount token, but OpenShift AI 3.5.2 does not grant that account write
+# access to the tenant. Without this binding every trace export fails with
+# "PermissionDenied: forbidden" (observed on the development cluster). Remove it when the
+# operator grants the access itself.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rhoai-traces-writer
+rules:
+  - apiGroups:
+      - tempo.grafana.com
+    # Tempo multitenancy: the resource is the tenant name, the resource name the signal.
+    resources:
+      - redhat-ods-monitoring
+    resourceNames:
+      - traces
+    verbs:
+      - create
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: rhoai-traces-writer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rhoai-traces-writer
+subjects:
+  - kind: ServiceAccount
+    # Created by the operator for its OpenTelemetry collector.
+    name: data-science-collector-collector
+    namespace: redhat-ods-monitoring
