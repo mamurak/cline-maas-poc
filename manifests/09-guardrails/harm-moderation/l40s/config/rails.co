@@ -3,8 +3,8 @@
 #
 # Do not define "user ..." messages here: with user messages, the server switches from
 # passthrough to intent generation and makes extra model calls.
-# test/check-harm-policy.py (if you add one, see README.md "To test") would detect a refusal by
-# this exact text: keep it on one line.
+# A test script for the harm path does not exist yet (see ../../../NOTES.md, "Harm filtering
+# with Granite Guardian"). One would detect a refusal by this exact text: keep it on one line.
 
 define flow check granite guardian harm
   $harm_result = execute check_granite_guardian_harm

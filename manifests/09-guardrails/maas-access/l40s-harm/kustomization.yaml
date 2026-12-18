@@ -1,0 +1,12 @@
+# Access for topic plus harm moderation on L40S (development cluster): ../l40s (tested) plus the
+# harm-l40s component (drafted, not tested). Resulting model lists:
+#   users [gemma-4-31b-l40s, gemma-4-31b-l40s-guarded, gemma-4-31b-l40s-guarded-harm]
+#   guardrails service [gemma-4-31b-l40s, granite-guardian-3-2-5b-l40s]
+#
+# Apply after guarded-model/l40s-harm and granite-model/l40s.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../l40s
+components:
+  - ../components/harm-l40s

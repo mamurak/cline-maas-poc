@@ -1,35 +1,29 @@
-# Granite Guardian 3.2 5B on 1x NVIDIA L40S (development cluster only; see README.md, section
-# "Harm filtering with Granite Guardian", for why this stays off the H200 path).
+# Granite Guardian 3.2 5B on 1x NVIDIA L40S, for the harm path (development cluster only; see
+# ../../NOTES.md, section "Harm filtering with Granite Guardian", for why there is no H200
+# variant). Drafted, not tested: this model has not run on the development cluster.
 #
 # This is a safety classifier, not a chat model: given a message and a risk category, it answers
 # a single token ("Yes" or "No") plus a confidence tag. It is never registered in a user-facing
-# MaaSAuthPolicy or MaaSSubscription (maas-access/l40s/ grants it to guardrails-service only), so
-# end users cannot call it through MaaS. Its only caller is the harm-moderation guardrails server
-# (../../harm-moderation/l40s/).
+# MaaSAuthPolicy or MaaSSubscription (maas-access/components/harm-l40s/ grants it to
+# guardrails-service only), so end users cannot call it through MaaS. Its only caller is the
+# harm-moderation guardrails server (../../harm-moderation/l40s/).
 #
-# NOT validated by Red Hat. No ModelCar is published for this model, unlike gemma-4-31b and
-# gpt-oss-120b. Model files come from S3 instead, the same pattern as
-# ../../../04-models/inkling-2-mini/: see that directory's README.md section "Inkling 2 Mini"
-# for the full rationale. hf:// direct pulls are not used in this repository because the target
-# cluster is air-gapped.
+# NOT validated by Red Hat on L40S. To test: the pod becomes Ready on one L40S, and a request with
+# chat_template_kwargs.guardian_config answers "Yes" or "No".
 #
-# Fits on a single GPU: 5B parameters, no tensor parallelism needed. --max-model-len=8192 is
-# generous for a classification prompt plus one chat message; it keeps the KV cache small.
+# Fits on a single GPU: about 5.8B parameters in BF16 (about 12 GB of weights), no tensor
+# parallelism needed. --max-model-len=8192 is generous for a classification prompt plus one chat
+# message; it keeps the KV cache small.
 apiVersion: serving.kserve.io/v1alpha1
 kind: LLMInferenceService
 metadata:
   name: granite-guardian-3-2-5b-l40s
-  annotations:
-    # S3 credentials and endpoint for the storage-initializer init container
-    # (s3-secret-template.yaml). See ../../../04-models/inkling-2-mini/inkling-2-mini.yaml for
-    # the full explanation of this annotation.
-    serving.kserve.io/storageSecretName: granite-guardian-3-2-5b-l40s-s3
 spec:
   model:
     name: granite-guardian-3-2-5b-l40s
-    # Model files uploaded unchanged from Hugging Face (see README). Keep the trailing slash:
-    # the prefix match is literal.
-    uri: s3://<bucket-name>/models/granite-guardian-3-2-5b/<hf-revision>/
+    # Red Hat ModelCar, linux/amd64 manifest by digest (tag 3.0, build 3.0-1786949899). Mirror
+    # it like the other ModelCars; the digest resolves through the ImageDigestMirrorSet.
+    uri: oci://registry.redhat.io/rhai/modelcar-granite-guardian-3-2-5b@sha256:331f3819916f7ed57655348f0c14de8b27b6536ff427821d78a615de8298a47c
   replicas: 1
   router:
     route: {}

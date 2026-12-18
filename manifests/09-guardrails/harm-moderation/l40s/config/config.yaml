@@ -12,19 +12,20 @@
 #   2. Allowed: the request goes unchanged to the main model (passthrough).
 #
 # This server does not run the topic self-check from topic-moderation/: it only screens for
-# harmful content, nothing else. See README.md, "Harm filtering with Granite Guardian", for why
-# the two checks are not combined here.
+# harmful content, nothing else. See ../../../NOTES.md, "Harm filtering with Granite Guardian",
+# for why the two checks are not combined here. Drafted, not tested.
 #
 # Both the main model call and the Granite Guardian call (actions.py) go back through the MaaS
 # gateway, with the API key in MAAS_API_KEY (Secret maas-api-key, shared with topic-moderation;
-# see ../../topic-moderation/h200/maas-api-key-secret.template.yaml). Going through the gateway
+# see ../../../topic-moderation/h200/maas-api-key-secret.template.yaml). Going through the gateway
 # keeps llm-d scheduling for the main model, and the guardrails-service subscription counts the
 # real tokens of every call this server makes, including the harm check.
 #
-# Replace maas.example.com with your MaaS gateway hostname. The model name in the path must
-# match the model name. The server takes the model name from the request but keeps the base_url
-# below, so the ExternalModel targetModel (../../guarded-model/l40s/guarded-model-harm.yaml) must
-# be gemma-4-31b-l40s.
+# Replace maas.example.com with your MaaS gateway hostname, here and in MAAS_BASE_URL in
+# ../nemoguardrails.yaml (used by actions.py). The model name in the path must match the model
+# name. The server takes the model name from the request but keeps the base_url
+# below, so the ExternalModel targetModel
+# (../../../guarded-model/components/harm-l40s/guarded-model-harm.yaml) must be gemma-4-31b-l40s.
 models:
   - type: main
     engine: openai

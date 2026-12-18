@@ -1,0 +1,12 @@
+# Guarded L40S models for topic plus harm moderation (development cluster):
+# gemma-4-31b-l40s-guarded (from ../l40s, tested) and gemma-4-31b-l40s-guarded-harm (from the
+# harm-l40s component, drafted, not tested). Pair with topic-moderation/l40s,
+# granite-model/l40s, harm-moderation/l40s and maas-access/l40s-harm.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# The namespace transformer of ../h200 covers only its own resources, not the component's.
+namespace: maas-models
+resources:
+  - ../l40s
+components:
+  - ../components/harm-l40s

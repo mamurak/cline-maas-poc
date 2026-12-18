@@ -1,7 +1,9 @@
 # Stage 05 access policy and subscriptions, extended with the guarded model, plus the access of
 # the guardrails service account. Applying this replaces the stage 05 objects (same names): every
 # group keeps the unguarded models and gets gemma-4-31b-guarded in addition, so both can be
-# compared with one API key. To remove the guarded model again, apply stage 05.
+# compared with one API key. Once guardrails are in use, apply this directory instead of the
+# stage 05 directory: applying stage 05 again removes the guarded model from the policy and the
+# subscriptions. To remove the guarded model on purpose, apply stage 05.
 #
 # An API key is bound to one subscription, so the guarded model must be in the subscription the
 # key already uses. A separate subscription would need a separate key.

@@ -1,19 +1,12 @@
-# Guarded L40S models (development cluster): gemma-4-31b-l40s-guarded and
-# gemma-4-31b-l40s-guarded-harm in front of gemma-4-31b-l40s. Pair with topic-moderation/l40s,
-# harm-moderation/l40s, granite-model/l40s and maas-access/l40s.
-#
-# gemma-4-31b-l40s-guarded is inherited from ../h200 and patched below (its H200 counterpart,
-# gemma-4-31b-guarded, exists). gemma-4-31b-l40s-guarded-harm has no H200 counterpart (Granite
-# Guardian is L40S only here), so it is listed directly as its own resource instead.
+# Guarded L40S model (development cluster): gemma-4-31b-l40s-guarded in front of
+# gemma-4-31b-l40s. Topic moderation only. Pair with topic-moderation/l40s and maas-access/l40s.
+# For topic plus harm moderation, apply ../l40s-harm instead (it includes this directory).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Needed here, not only in ../h200: the namespace transformer in ../h200 only covers resources
-# listed in that kustomization, not guarded-model-harm.yaml, which is native to this one.
-namespace: maas-models
 resources:
   - ../h200
-  - guarded-model-harm.yaml
 patches:
+  # The test operations stop the build if ../h200 changes, instead of patching the wrong value.
   - target:
       kind: ExternalModel
       name: gemma-4-31b-guarded
@@ -24,6 +17,9 @@ patches:
       - op: replace
         path: /spec/modelName
         value: gemma-4-31b-l40s-guarded
+      - op: test
+        path: /spec/externalProviderRefs/0/targetModel
+        value: gemma-4-31b
       - op: replace
         path: /spec/externalProviderRefs/0/targetModel
         value: gemma-4-31b-l40s
