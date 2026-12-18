@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "lastUsedProvider": "openai-compatible",
+  "modes": {},
+  "providers": {
+    "openai-compatible": {
+      "settings": {
+        "provider": "openai-compatible",
+        "baseUrl": "https://maas.example.com/maas-models/gemma-4-31b/v1",
+        "apiKey": "CHANGE-ME-personal-maas-api-key",
+        "model": "gemma-4-31b",
+        "contextWindow": 131072,
+        "maxTokens": 32768
+      },
+      "updatedAt": "2026-12-18T00:00:00.000Z",
+      "tokenSource": "manual"
+    }
+  }
+}
