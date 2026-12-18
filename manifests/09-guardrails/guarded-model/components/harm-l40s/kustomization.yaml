@@ -1,0 +1,11 @@
+# Component: the harm-guarded model gemma-4-31b-l40s-guarded-harm (ExternalProvider
+# harm-moderation, ExternalModel, MaaSModelRef). Used by ../../l40s-harm.
+# Drafted, not tested. See ../../../README.md, "Directories", for the status.
+#
+# L40S only: the harm check needs Granite Guardian (granite-model/l40s), which is drafted for
+# L40S only. The credential Secret harm-moderation-credentials is not generated here: create it
+# from harm-moderation-credentials.template.yaml.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - guarded-model-harm.yaml

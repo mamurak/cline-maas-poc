@@ -14,7 +14,7 @@
 #
 # Fails closed: any error from the call (timeout, non-2xx response, unparsable body) blocks the
 # request instead of letting it through, the same way the topic check fails closed when the
-# guardrails-service key is revoked (README.md, "To test").
+# guardrails-service key is revoked (../../../README.md, "To test", test 14).
 import os
 
 import httpx

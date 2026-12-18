@@ -1,12 +1,12 @@
 # The model "gemma-4-31b-l40s-guarded-harm": gemma-4-31b-l40s behind the harm-moderation
 # guardrails server (Granite Guardian harm check only, no topic restriction). See
-# ../h200/guarded-model.yaml for the full explanation of the ExternalProvider/ExternalModel
+# ../../h200/guarded-model.yaml for the full explanation of the ExternalProvider/ExternalModel
 # pattern; this file repeats only what differs.
 #
-# L40S only: harm-moderation exists only where its backing classifier, granite-guardian-3-2-5b-l40s
-# (../../granite-model/l40s/), is deployed. There is no H200 counterpart to patch from, so this
-# file is native to the l40s overlay instead of being inherited and patched like
-# guarded-model.yaml is.
+# Drafted, not tested. L40S only: harm-moderation exists only where its backing classifier,
+# granite-guardian-3-2-5b-l40s (../../../granite-model/l40s/), is deployed. There is no H200
+# counterpart to patch from, so this file is a resource of the harm-l40s component instead of
+# being inherited and patched like guarded-model.yaml is.
 apiVersion: inference.opendatahub.io/v1alpha1
 kind: ExternalProvider
 metadata:

@@ -1,3 +1,4 @@
+# Granite Guardian for the harm path (drafted, not tested). Needs one free L40S GPU.
 # Same namespace as the other models (maas-models, created in stage 04): no namespace resource
 # here, only the transformer below.
 apiVersion: kustomize.config.k8s.io/v1beta1
