@@ -1,173 +1,141 @@
 # Stage 07: scaling with llm-d scheduling
 
-The scaling use case compares two ways of spreading requests over the replicas of one model:
+Compares two ways of spreading requests over the replicas of one model: a random replica per
+request (baseline), and the llm-d endpoint picker, which scores replicas by prefix cache
+affinity, queue depth and KV cache utilisation (the default). Only the endpoint picker
+configuration changes, so the vLLM pods, their warm-up and their caches stay the same between
+the runs. The benchmarks come from stage 08.
 
-- **Baseline:** each request goes to a random replica.
-- **llm-d scheduling:** the endpoint picker scores replicas by prefix cache affinity, queue
-  depth and KV cache utilisation, and picks the best one.
+**Status:** L40S drafted, runs on the development cluster. H200 drafted, not tested on H200
+hardware (to test).
 
-Both use the same model deployment (stage 04, Gemma 4 31B on 2 replicas of 2x L40S). Only the
-endpoint picker configuration changes, so the vLLM pods, their warm-up and their caches stay
-the same between the runs. The benchmarks come from stage 08.
+## Directories
 
-| Directory | Content | Status |
+| Directory | Content | GPU need | Status |
+|---|---|---|---|
+| `l40s/scheduler-configs/` | ConfigMap `gemma-4-31b-l40s-scheduler` with both endpoint picker configurations (`random`, `intelligent`) | none | drafted, runs on the development cluster |
+| `l40s/random/` | Stage 04 `l40s/gemma-4-31b/` (`gemma-4-31b-l40s`, 2 replicas of 2x L40S), endpoint picker set to `random` | 4x L40S (2 per replica, each pair on one node) | drafted, runs on the development cluster |
+| `l40s/intelligent/` | The same, endpoint picker set to `intelligent` (the default) | 4x L40S (2 per replica, each pair on one node) | drafted, runs on the development cluster |
+| `h200/scheduler-configs/` | ConfigMap `gemma-4-31b-scheduler`, same content as the L40S one | none | drafted, to test |
+| `h200/random/` | Stage 04 `h200/` (`gemma-4-31b` and `gpt-oss-120b`), `gemma-4-31b` scaled to 2 replicas of 1x H200, endpoint picker set to `random` | 3x H200: 2 for `gemma-4-31b`, 1 for `gpt-oss-120b` | drafted, to test |
+| `h200/intelligent/` | The same, endpoint picker set to `intelligent` (the default) | 3x H200 | drafted, to test |
+
+The scheduler pod needs no GPU. The `random` and `intelligent` overlays of one hardware path
+need the same GPUs: switching between them restarts only the scheduler pod.
+
+**The overlays replace the stage 04 directory while they are in use.** Each overlay includes
+the stage 04 model directory and patches it: it adds the scheduler configuration reference and,
+on H200, raises `gemma-4-31b` from 1 to 2 replicas. Re-applying the stage 04 directory removes
+the reference (KServe keeps the last configuration, see Troubleshooting) and, on H200, scales
+back to 1 replica. While the comparison runs, apply the stage 07 overlay instead of the stage
+04 directory:
+
+| Hardware | Apply during the comparison | Stage 04 directory it replaces, and to go back to |
 |---|---|---|
-| `l40s/scheduler-configs/` | ConfigMap with both endpoint picker configurations (`random`, `intelligent`) | drafted, runs on the development cluster |
-| `l40s/random/` | Stage 04 Gemma L40S model, endpoint picker set to `random` | drafted, runs on the development cluster |
-| `l40s/intelligent/` | Stage 04 Gemma L40S model, endpoint picker set to `intelligent` (the default) | drafted, runs on the development cluster |
+| L40S | `07-llmd-scaling/l40s/random/` or `l40s/intelligent/` | `04-models/l40s/gemma-4-31b/` |
+| H200 | `07-llmd-scaling/h200/random/` or `h200/intelligent/` | `04-models/h200/` |
 
-## Why a random baseline
+The H200 overlays include all of `04-models/h200/`, because kustomize cannot include a single
+file from another directory. `gpt-oss-120b` is applied unchanged. They are built for a cluster
+that uses `04-models/h200/`. On a cluster with `04-models/h200-l40s/`, applying them would add
+`gpt-oss-120b`: change the `resources` entry first.
 
-The llm-d endpoint picker in OpenShift AI 3.5 has three pickers: `max-score-picker`,
-`random-picker` and `weighted-random-picker`. There is no round-robin picker. With many
-requests, random selection spreads the load as evenly as round-robin and, like round-robin,
-ignores caches and queues.
+## Prerequisites
 
-The alternative, a model without `router.scheduler`, sends traffic through a Kubernetes
-Service, so the gateway proxy balances the load (least request by default). That changes the
-routing path and the model deployment between the runs, and the baseline would not be
-plain round-robin either. Keeping the endpoint picker and changing only its configuration
-gives a cleaner comparison.
+- Stages 03 and 05: the MaaS gateway and a subscription that covers the model
+  (`05-subscriptions/l40s/` or `05-subscriptions/h200/`).
+- Free GPUs as listed above. L40S: four L40S GPUs, two per replica on the same node (the
+  development cluster uses one 4x L40S node). H200: three H200 GPUs, one more than stage 04
+  `h200/` uses.
+- Stage 08 set up for the benchmarks (Eval Hub, provider, tokenizer, MaaS API key).
+- Permission to edit LLMInferenceServices and ConfigMaps in `maas-models` (platform owners).
+- No other load on the model during the runs.
 
-## Switch the configuration
+## Placeholders
+
+Stage 07 has no placeholders of its own. It uses the names of stage 04:
+
+| Value | File | Meaning |
+|---|---|---|
+| `maas-models` | `*/scheduler-configs/scheduler-configs.yaml`, stage 04 | Model namespace |
+| `gemma-4-31b-l40s` | `l40s/*/kustomization.yaml` (patch target), `l40s/scheduler-configs/` (ConfigMap name) | L40S model name from stage 04 |
+| `gemma-4-31b` | `h200/*/kustomization.yaml` (patch target), `h200/scheduler-configs/` (ConfigMap name) | H200 model name from stage 04 |
+| `replicas: 2` | `h200/*/kustomization.yaml` | Replicas of `gemma-4-31b` during the comparison (stage 04 `h200/` runs 1) |
+
+If you rename a model in stage 04, change the patch target, the ConfigMap name and the `ref` in
+the overlays.
+
+## Apply
+
+Set the hardware path once: `HW=l40s` (model `gemma-4-31b-l40s`) or `HW=h200` (model
+`gemma-4-31b`).
+
+1. **Deploy the model with the default configuration** through the stage 07 overlay, instead of
+   the stage 04 directory:
+
+   ```bash
+   oc kustomize manifests/07-llmd-scaling/$HW/intelligent          # review
+   oc apply -k manifests/07-llmd-scaling/$HW/intelligent
+   ```
+
+   On H200, this starts a second `gemma-4-31b` pod. Wait until both vLLM pods are ready (first
+   start up to 30 minutes, see stage 04).
+2. **Switch to the baseline** while no benchmark runs, and wait until the new scheduler pod is
+   ready (about 85 seconds without an endpoint picker, see Verify):
+
+   ```bash
+   oc apply -k manifests/07-llmd-scaling/$HW/random
+   ```
+
+3. **Run the stage 08 jobs** ("Run the benchmarks") with `MODEL` set to the model of the
+   hardware path: a warm-up job, then the shared-prefix workload at concurrency 4, 8 and 16 and
+   the no-prefix workload at 16, one job at a time. Thinking stays on; the latency percentiles
+   come from vLLM. Stay at 16 concurrent requests or below with Eval Hub (see Troubleshooting).
+4. **Switch to `intelligent`** (step 1 command), wait for the scheduler pod, and run the same
+   job list.
+5. **Report:** run `scripts/benchmarks/evalhub-report.py` (stage 08, "Results"). It prints one
+   row per job, with the vLLM percentiles of each job's model.
+6. **Finish:** leave `$HW/intelligent/` applied, or go back to the stage 04 directory from the
+   table above. Apply `intelligent` first: KServe keeps the last configuration after the
+   reference is removed, so the model keeps the default. On H200, going back to `04-models/h200/`
+   scales `gemma-4-31b` to 1 replica and frees one H200.
+
+With GitOps (for example Argo CD), point the application that manages the model at the stage 07
+overlay instead of the stage 04 directory while the comparison runs, and switch by changing the
+path between `random` and `intelligent`. Two applications that manage the same
+LLMInferenceService would keep overwriting each other. Waiting for the scheduler pod, the
+benchmark jobs (stage 08) and the report stay manual. Not tested with Argo CD.
+
+## Verify
+
+Read-only:
 
 ```bash
-oc apply -k manifests/07-llmd-scaling/l40s/random        # baseline
-oc apply -k manifests/07-llmd-scaling/l40s/intelligent   # llm-d scheduling (default)
-```
-
-Check which configuration is active (read-only):
-
-```bash
-oc get llminferenceservice -n maas-models gemma-4-31b-l40s \
-  -o jsonpath='{.spec.router.scheduler.config}{"\n"}'
-oc get deploy -n maas-models gemma-4-31b-l40s-kserve-router-scheduler \
+MODEL=gemma-4-31b-l40s          # or gemma-4-31b on H200
+oc get llminferenceservice -n maas-models "$MODEL" \
+  -o jsonpath='{.spec.replicas} {.spec.router.scheduler.config}{"\n"}'
+oc get deploy -n maas-models "$MODEL-kserve-router-scheduler" \
   -o jsonpath='{.spec.template.spec.containers[0].args}' | tr ',' '\n' | grep -A1 config-text
-oc get pods -n maas-models
+oc get pods -n maas-models -l app.kubernetes.io/name="$MODEL"
 ```
 
-What happens on a switch (observed on the development cluster):
+Expected: the selected key (`random` or `intelligent`) in the LLMInferenceService and in
+`--config-text` of the scheduler Deployment; 2 replicas; two vLLM pods and one scheduler pod,
+all ready. After a switch, only the scheduler pod is new.
 
-- KServe writes the selected key into the `--config-text` argument of the scheduler
-  Deployment. Only the scheduler pod restarts. The vLLM pods keep running.
-- The scheduler Deployment uses the `Recreate` strategy. For about 85 seconds no endpoint
-  picker is ready and model requests fail. Switch only while no benchmark runs, and wait until
-  the new scheduler pod is ready.
-- Removing `config` from the LLMInferenceService does **not** restore the default: KServe keeps
-  the last configuration from the Deployment. To go back, apply `l40s/intelligent/`, which
-  sets the default configuration explicitly.
-- After a switch, the endpoint picker starts with an empty view of the replicas' prefix
-  caches. vLLM keeps its caches. Change the benchmark seed between runs (stage 08) so that each
-  run starts with prefixes that no replica has cached yet.
+For the server view per replica (requests, prefix cache hits, KV cache, queue, GPU activity),
+use the PromQL queries in [NOTES.md](NOTES.md#metrics).
 
-## Run the comparison
+## Troubleshooting
 
-For each configuration:
+| Symptom | Cause | Fix |
+|---|---|---|
+| Model requests fail for about 85 seconds after a switch | The scheduler Deployment uses the `Recreate` strategy: no endpoint picker is ready in between | Switch only while no benchmark runs; wait until the new scheduler pod is ready |
+| After re-applying the stage 04 directory, `spec.router.scheduler.config` is gone, but the scheduler still runs the last configuration | Stage 04 does not set a configuration, and KServe keeps the last one from the Deployment | Apply the stage 07 overlay again. To return to the default, apply `intelligent` |
+| Removing `config` from the LLMInferenceService does not restore the default | Same as above | Apply `$HW/intelligent/`, which sets the default configuration explicitly |
+| H200: the second `gemma-4-31b` pod stays `Pending` | Fewer than three free H200 GPUs (the overlay also keeps `gpt-oss-120b`) | Free a GPU; check with `oc describe pod` |
+| `oc kustomize` of an H200 overlay fails at `test` on `/spec/replicas` | Stage 04 `h200/gemma-4-31b.yaml` no longer has `replicas: 1` | Review the replica patch in the overlay before you change the test value |
+| Failed requests (HTTP 500) at the start of Eval Hub jobs above 16 concurrent requests | Eval Hub starts all requests at once; some gateway authorization checks miss their deadline (stage 03, "Authorization under load") | Stay at 16 or below, or use the plain GuideLLM Job of stage 08, which has a ramp-up (`RAMPUP`), with a new `SEED` per run |
+| Low prefix cache hit rate in both configurations | Each shared prefix comes up only a few times per run, or the prefixes fit into one replica's KV cache (likely on H200) | See [NOTES.md](NOTES.md#to-test-on-the-target-hardware) |
 
-1. Apply the configuration and wait until the scheduler pod is ready.
-2. Run the Eval Hub jobs of stage 08 ("Run the benchmarks"): a warm-up job, then the
-   shared-prefix workload at concurrency 4, 8 and 16 and the no-prefix workload at 16, one job
-   at a time. Thinking stays on; the latency percentiles come from vLLM.
-3. After both configurations, run `scripts/benchmarks/evalhub-report.py`: it reads the Eval Hub
-   jobs and the vLLM metrics for the measured window of each job and prints the comparison
-   table (stage 08, "Results").
-
-Stay at 16 concurrent requests or below with Eval Hub: its jobs start all requests at once,
-which can fail authorization checks at the gateway (stage 03, "Authorization under load"). For
-higher concurrency, use the optional plain GuideLLM Job of stage 08, which has a ramp-up
-(`RAMPUP`), with a new `SEED` per run.
-
-Leave `l40s/intelligent/` applied at the end.
-
-## Metrics
-
-The GuideLLM report gives the client view (through the gateway). The cluster monitoring
-stack (Thanos, `openshift-monitoring`) gives the server view per replica. Query each
-concurrency level over its window (`[<duration>]` at the end time of the level):
-
-| Metric | Query |
-|---|---|
-| TTFT P50, P99 | `histogram_quantile(0.99, sum by (le) (increase(vllm:time_to_first_token_seconds_bucket{namespace="maas-models",model_name="gemma-4-31b-l40s"}[2m])))` |
-| ITL P50, P99 | same with `vllm:inter_token_latency_seconds_bucket` |
-| Request latency P50, P99 | same with `vllm:e2e_request_latency_seconds_bucket` |
-| Prefix cache hit rate | `sum(increase(vllm:prefix_cache_hits_total{...}[2m])) / sum(increase(vllm:prefix_cache_queries_total{...}[2m]))` |
-| Requests per replica | `sum by (pod) (increase(vllm:request_success_total{...}[2m]))` |
-| KV cache usage per replica | `max by (pod) (max_over_time(vllm:kv_cache_usage_perc{...}[2m]))` |
-| Queue per replica | `avg by (pod) (avg_over_time(vllm:num_requests_waiting{...}[2m]))` |
-| GPU activity per replica | `avg by (exported_pod) (avg_over_time(DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO{exported_namespace="maas-models"}[2m]))` |
-
-vLLM counts reasoning tokens in its TTFT, so the server values are valid with or without
-thinking. On the development cluster, `DCGM_FI_DEV_GPU_UTIL_RATIO` only reported 0 or 1;
-`DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO` (share of time the graphics engine is active) is more
-useful.
-
-## Results on the development cluster
-
-Measured on 16 December 2026: OpenShift AI 3.5.2, Gemma 4 31B FP8-dynamic, 2 replicas of
-2x L40S (tensor parallel 2), `max-num-seqs` 32, KV cache about 330,000 tokens per replica.
-Plain GuideLLM Job (stage 08) through the MaaS gateway with a MaaS API key, thinking off,
-128 output tokens per request. Each concurrency level ran 120 seconds, of which the first 20
-are warm-up, with a 10 second ramp-up. Client values come from GuideLLM; prefix cache hits,
-requests per replica and GPU activity come from Thanos for the same windows. **Each
-configuration ran once, so these are indications, not statistically solid results.**
-
-Shared-prefix workload (80 system prompts of 6,000 tokens, plus 512 unique tokens):
-
-| Concurrency | Config | Requests/s | Output tok/s | TTFT P50 / P99 (s) | ITL P50 / P99 (ms) | Latency P50 / P99 (s) | Prefix cache hits | Requests per replica | GPU active per replica |
-|---|---|---|---|---|---|---|---|---|---|
-| 8 | random | 0.46 | 52 | 4.8 / 10.3 | 99 / 180 | 18.0 / 25.9 | 7% | 21 / 25 | 0.71 / 0.87 |
-| 8 | intelligent | 0.52 | 59 | 3.1 / 5.9 | 97 / 149 | 15.2 / 22.1 | 6% | 26 / 28 | 0.89 / 0.90 |
-| 16 | random | 0.56 | 63 | 7.1 / 13.5 | 166 / 369 | 24.7 / 50.0 | 4% | 20 / 39 | 0.95 / 0.99 |
-| 16 | intelligent | 0.62 | 68 | 5.9 / 13.6 | 128 / 321 | 24.0 / 43.9 | 14% | 30 / 36 | 0.97 / 0.99 |
-| 32 | random | 0.50 | 55 | 14.1 / 37.6 | 318 / 485 | 53.3 / 82.3 | 8% | 26 / 27 | 0.98 / 0.99 |
-| 32 | intelligent | 0.52 | 59 | 12.4 / 39.1 | 245 / 609 | 48.4 / 93.8 | 13% | 24 / 42 | 0.97 / 0.98 |
-| 48 | random | 0.44 | 50 | 30.3 / 54.3 | 485 / 637 | 88.9 / 114.9 | 6% | 13 / 37 | 0.97 / 0.97 |
-| 48 | intelligent | 0.45 | 51 | 24.7 / 48.3 | 390 / 640 | 76.1 / 113.1 | 8% | 10 / 31 | 0.97 / 0.98 |
-
-No-prefix workload (4,096 unique tokens):
-
-| Concurrency | Config | Requests/s | Output tok/s | TTFT P50 / P99 (s) | ITL P50 / P99 (ms) | Latency P50 / P99 (s) | Requests per replica | GPU active per replica |
-|---|---|---|---|---|---|---|---|---|
-| 16 | random | 0.62 | 68 | 7.3 / 14.9 | 153 / 265 | 29.4 / 36.0 | 27 / 43 | 0.65 / 0.73 |
-| 16 | intelligent | 0.80 | 85 | 2.7 / 8.0 | 132 / 201 | 19.7 / 27.6 | 28 / 35 | 0.99 / 1.00 |
-| 48 | random | 0.74 | 82 | 10.6 / 36.2 | 284 / 457 | 45.9 / 86.6 | 38 / 52 | 0.95 / 0.98 |
-| 48 | intelligent | 0.75 | 82 | 11.6 / 40.4 | 332 / 504 | 52.0 / 82.6 | 36 / 40 | 0.97 / 0.98 |
-
-A second shared-prefix run with fewer, longer prefixes (40 system prompts of 9,000 tokens),
-concurrency 16, 240 seconds:
-
-| Config | Requests/s | TTFT P50 / P99 (s) | Latency P50 / P99 (s) | Prefix cache hits |
-|---|---|---|---|---|
-| random | 0.44 | 8.6 / 19.8 | 31.6 / 62.6 | 16% |
-| intelligent | 0.50 | 6.4 / 25.5 | 30.6 / 68.7 | 20% |
-
-What the numbers show:
-
-- At low and medium load (concurrency 8 and 16), the default llm-d configuration served 11 to
-  29% more requests per second than random routing. Median TTFT was 17 to 63% lower.
-- Most of the gain on this hardware comes from load-aware balancing, not from prefix cache
-  reuse. Random routing left one replica idle part of the time (GPU activity 0.65 and 0.73
-  without prefixes at concurrency 16, against 0.99 and 1.00), and its queues formed unevenly.
-- Prefix cache hit rates stayed low in both configurations (4 to 20%). With prompts of 6,500
-  to 9,500 tokens, the deployment completed only about 0.5 requests per second, so each
-  shared prefix came up only a few times per run. Prefix-aware routing had little to reuse.
-- At concurrency 32 and above, both replicas were saturated (GPU activity above 0.97) and the
-  differences shrank to the size of run-to-run noise. Latency at that load is far above what
-  interactive users accept, for both configurations.
-
-To test on the target hardware:
-
-- With faster replicas (more requests per second per prefix), prefix reuse and the advantage
-  of prefix-aware routing should grow. Expected result: a clearly higher prefix cache hit rate
-  and lower TTFT for the `intelligent` configuration on the shared-prefix workload.
-- Repeat each run at least three times and compare the medians.
-- A workload closer to Cline use: fewer prefixes (one per user session or repository), each
-  reused many times.
-
-## Sources
-
-- `red-hat-data-services/kserve`, branch `rhoai-3.5` (OpenShift AI 3.5.2 pins `ca4a57f8`):
-  scheduler configuration (`spec.router.scheduler.config`, `--config-text`).
-- `red-hat-data-services/llm-d-router` at `5647c049` (endpoint picker image of 3.5.2): plugin
-  types (`random-picker`, `max-score-picker`, scorers).
-- `vllm-project/vllm`, tag `v0.24.0`: metric names.
+Design reasoning, metrics, development cluster results and sources: [NOTES.md](NOTES.md).
