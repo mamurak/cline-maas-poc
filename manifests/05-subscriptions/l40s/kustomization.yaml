@@ -1,6 +1,10 @@
 # Same policies and subscriptions for the L40S model names (development cluster).
 # Only Gemma is listed, because one 4x L40S node runs one model at a time. To use
-# gpt-oss-120b-l40s instead, change the name in the first operation and keep the removal.
+# gpt-oss-120b-l40s instead, change the name in the first replace operation and keep the removal.
+#
+# The operations patch by position in ../h200 (Gemma first, gpt-oss second). The test
+# operations stop the build if that order changes, instead of renaming or dropping the wrong
+# model silently.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -9,6 +13,12 @@ patches:
   - target:
       group: maas.opendatahub.io
     patch: |-
+      - op: test
+        path: /spec/modelRefs/0/name
+        value: gemma-4-31b
+      - op: test
+        path: /spec/modelRefs/1/name
+        value: gpt-oss-120b
       - op: replace
         path: /spec/modelRefs/0/name
         value: gemma-4-31b-l40s
