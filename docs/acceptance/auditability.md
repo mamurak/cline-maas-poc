@@ -44,10 +44,14 @@ Run the steps in order and note the times (UTC). Replace `<maas-host>` and `<mod
 2. Send one request with the key:
 
    ```bash
-   curl -s https://<maas-host>/v1/chat/completions -H "Authorization: Bearer $KEY" \
+   curl -s https://<maas-host>/maas-models/<model>/v1/chat/completions -H "Authorization: Bearer $KEY" \
      -H 'Content-Type: application/json' \
      -d '{"model":"<model>","messages":[{"role":"user","content":"Say OK."}],"max_tokens":20}'
    ```
+
+   Use the model path. The root path `/v1/chat/completions` routes only when `model` is the fully
+   qualified name that `/v1/models` returns (`publishers/maas-models/models/<model>`); with the
+   short name it returns HTTP 404 (verified on the development cluster).
 
 3. Revoke the key in the dashboard. Send the request again.
 4. As the administrator, run the evidence script:

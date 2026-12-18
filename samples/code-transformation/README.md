@@ -193,6 +193,6 @@ There is no hard quality criterion. Review each result qualitatively:
 
 The checks need `ansible-lint`, `ansible-core` with the collections named above, `terraform`
 (or OpenTofu), `ruff` and `pytest` in the development workspace. In an air-gapped environment
-they must come from an internal mirror or a prepared workspace image; on IBM Power (ppc64le)
-check that a build of each tool is available. The legacy scripts themselves are never
+they must come from an internal mirror or a prepared workspace image. If the workspaces run on a
+CPU architecture other than x86_64, check that a build of each tool is available for it. The legacy scripts themselves are never
 executed in the workspace, except SH-3 against its sample log.
