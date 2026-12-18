@@ -1,0 +1,19 @@
+# Air-gapped option 2 (to test): an Open VSX registry that already runs inside the network
+# and has the Cline extension. Replace the URL; the editor must trust its certificate.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: CheCluster
+      name: devspaces
+    patch: |-
+      apiVersion: org.eclipse.che/v2
+      kind: CheCluster
+      metadata:
+        name: devspaces
+      spec:
+        components:
+          pluginRegistry:
+            openVSXURL: https://openvsx.example.com

@@ -46,6 +46,7 @@ other. A row marked "manual before" needs the manual steps of the previous rows 
 | 5 | `02-ldap` (only if Argo CD owns the OAuth object) | `manifests/02-identity/ldap` | otherwise patch by hand; bind Secret and CA ConfigMap |
 | 5 | `06-lokistack` | `manifests/06-usage-logging/lokistack/base` (or `custom-ca`) | S3 Secret; usage logging patch after |
 | 5 | `06-audit` (optional) | `manifests/06-usage-logging/logging-operator`, then `audit-forwarding` and `logging-console` | InstallPlan approval |
+| 5 | `clients-devspaces` (optional) | `clients/cline/devspaces/checluster/<variant>` | manual before: Dev Spaces CSV `Succeeded`; publishing the Cline VSIX to Open VSX |
 | 6 | `04-models` | the stage 04 directory of your profile, or later the stage 07 overlay | |
 | 7 | `05-subscriptions` | the stage 05 directory of your profile, or later the stage 09 `maas-access` directory | |
 | 8 | `08-evalhub` (optional) | `manifests/08-evalhub/namespace`, `evalhub` (and `tokenizer` or `tokenizer-h200`) | MaaS API key and S3 Secrets, provider registration, benchmark jobs |
@@ -84,6 +85,7 @@ External Secrets or Sealed Secrets). Each stage README has the commands.
 | 06 | Usage logging patch on `Config default` | Operator-created object |
 | 06 | InstallPlan approval of the logging operator | As stage 00 |
 | 08 | MaaS API key and S3 Secrets, provider registration, benchmark jobs | Secrets; API calls to Eval Hub |
+| Client | Publish the Cline VSIX to the internal Open VSX registry (or install it from a file) | Binary artifact from outside the network |
 | 09 | MaaS API key of the technical account, `maas-api-key`, `*-moderation-credentials` Secrets | Secrets created from cluster state |
 
 Argo CD does not manage the objects that the manual steps change (the Authorino Service and

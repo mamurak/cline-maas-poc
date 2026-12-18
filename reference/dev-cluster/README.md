@@ -55,7 +55,7 @@ The stages assume x86_64 nodes.
 | `identity/keycloak.yaml` | Keycloak, KeycloakRealmImport | dev-only | The realm allows any redirect URI and direct access grants: development only. Keycloak groups are not synchronised to OpenShift groups |
 | `identity/groups.yaml` | Groups by hand | dev-only; target: `manifests/02-identity/group-sync/` | |
 | `storage/storagecluster.yaml` | OpenShift Data Foundation StorageCluster | dev-only | |
-| `devspaces/checluster.yaml` | CheCluster | not covered yet | Planned for the client samples (`clients/`) |
+| `devspaces/checluster.yaml` | CheCluster | `clients/cline/devspaces/checluster/base/` | Same defaults; the dev instance runs in `openshift-operators`, the client directory uses `openshift-devspaces` |
 | `benchmarks/evalhub-db-networkpolicy.yaml` | NetworkPolicy | dev-only | No longer used since Eval Hub switched to SQLite |
 | `benchmarks/test-data-objectbucketclaim.yaml` | ObjectBucketClaim | dev-only | Stage 08 uses an S3 Secret template (`manifests/08-evalhub/test-data-s3/`) |
 

@@ -88,7 +88,8 @@ would remove the scheduler configuration reference.
 ## Not covered
 
 - Objects of this cluster that no stage covers: the development identity (Keycloak, htpasswd,
-  groups by hand), OpenShift Data Foundation and its ObjectBucketClaims, the OpenShift GitOps
-  operator and the CheCluster. See the mapping in the [README](README.md) of this directory.
+  groups by hand), OpenShift Data Foundation and its ObjectBucketClaims and the OpenShift GitOps
+  operator. The CheCluster predates `clients/cline/devspaces/checluster/` and has the same
+  defaults as its `base/`. See the mapping in the [README](README.md) of this directory.
 - Fixtures under [`dev/`](../../dev/), which are not stage manifests.
 - Jobs that Eval Hub creates for evaluation runs.

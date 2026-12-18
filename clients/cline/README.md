@@ -6,6 +6,7 @@ provider, in an OpenShift Dev Spaces workspace.
 | File | Content |
 | --- | --- |
 | [`providers.json.example`](providers.json.example) | Cline provider settings file for one MaaS model (Cline 4.1.22, CLI 3.0.76) |
+| [`devspaces/checluster/`](devspaces/checluster/) | Minimal Dev Spaces instance (`base/`), with the internal Open VSX registry (`internal-openvsx/`) or an existing one (`external-openvsx/`) for air-gapped clusters |
 | [`devspaces/gateway-ca-configmap.yaml`](devspaces/gateway-ca-configmap.yaml) | ConfigMap template that makes a private gateway CA trusted in every workspace |
 | [`devspaces/devfile-ca-env.yaml`](devspaces/devfile-ca-env.yaml) | Optional devfile snippet: CA environment variables for tools other than the editor |
 
@@ -14,6 +15,31 @@ used with Cline in a Dev Spaces workspace on the development cluster (see the sa
 marked "to test" were not tried.
 
 Versions used: Cline extension 4.1.22 and Cline CLI 3.0.76 (`@cline/cli`), Dev Spaces 3.31.5.
+
+## Dev Spaces instance
+
+Stage 00 (`devspaces/`) installs the Dev Spaces operator. The instance comes from this directory.
+Dev Spaces allows one CheCluster per cluster: if `oc get checluster -A` shows one already, change
+that one instead.
+
+| Directory | Open VSX registry (extensions) | Use |
+| --- | --- | --- |
+| `devspaces/checluster/base/` | operator default (empty URL on Dev Spaces 3.31.5): no internet access needed, but no Cline extension | connected tests; install Cline from a VSIX file |
+| `devspaces/checluster/internal-openvsx/` | internal Open VSX server and database in the Dev Spaces namespace, auto-update from open-vsx.org off | air-gapped, no Open VSX in the network (to test) |
+| `devspaces/checluster/external-openvsx/` | `pluginRegistry.openVSXURL` set to an Open VSX registry in the network (placeholder `https://openvsx.example.com`) | air-gapped, an Open VSX registry exists (to test) |
+
+```bash
+oc get csv -n openshift-operators | grep devspacesoperator      # Succeeded (stage 00)
+oc kustomize clients/cline/devspaces/checluster/internal-openvsx  # review
+oc apply -k clients/cline/devspaces/checluster/internal-openvsx
+oc get checluster devspaces -n openshift-devspaces -o jsonpath='{.status.chePhase}{" "}{.status.cheURL}{"\n"}'
+# expected: Active https://devspaces.<apps domain>
+```
+
+All three variants pass a server-side dry run against the CheCluster CRD of Dev Spaces 3.31.5 on
+the development cluster. The development cluster's own instance has the defaults of `base/`
+(it runs in `openshift-operators`; this directory uses `openshift-devspaces`). The Dev Spaces
+namespace is the namespace of the CheCluster: use it for the CA ConfigMap below.
 
 ## What to enter
 
@@ -249,10 +275,14 @@ because terminals inherit the editor's environment).
 The Cline extension comes from an Open VSX registry and the CLI from the npm registry, neither
 of which is reachable from an air-gapped cluster. Options (to test):
 
-- Dev Spaces' internal Open VSX registry (`CheCluster spec.components.openVSXRegistry.enable`)
-  with the Cline extension published to it, or an internal Open VSX that `openVSXURL` points to.
-- The VSIX file in the repository or on a share, installed with "Extensions: Install from
-  VSIX".
+- Dev Spaces' internal Open VSX registry (`devspaces/checluster/internal-openvsx/`) with the
+  Cline extension (ID `saoudrizwan.claude-dev`) published to it. Download the VSIX outside the
+  network, then publish it with the Open VSX CLI (`ovsx`) and the publisher token that the
+  operator writes into the Secret `openvsx-credentials` (key `openvsx-publisher-token`) in the
+  Dev Spaces namespace. Expected: Cline appears in the editor's extension search.
+- An Open VSX registry in the network that has the extension (`devspaces/checluster/external-openvsx/`).
+- The VSIX file on a share, installed per workspace with "Extensions: Install from VSIX". Works
+  with `base/`.
 - The CLI (`@cline/cli`, Node.js 22 or later) from an internal npm mirror, or a custom workspace
   image with Cline preinstalled (mirror that image too).
 

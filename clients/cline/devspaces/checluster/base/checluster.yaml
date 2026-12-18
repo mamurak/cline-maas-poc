@@ -1,0 +1,28 @@
+# Minimal Dev Spaces instance for the Cline workspaces. Dev Spaces allows one CheCluster per
+# cluster; if one exists already (oc get checluster -A), change that one instead.
+# Fields not set here keep the operator defaults of Dev Spaces 3.31.5.
+apiVersion: org.eclipse.che/v2
+kind: CheCluster
+metadata:
+  name: devspaces
+  namespace: openshift-devspaces
+spec:
+  components:
+    # Open VSX: this base sets nothing, so the editor uses the operator default. On Dev Spaces
+    # 3.31.5 the default URL is empty (operator env CHE_DEFAULT_SPEC_COMPONENTS_PLUGINREGISTRY_OPENVSXURL),
+    # which needs no internet access but offers no Cline extension. For an air-gapped
+    # cluster, use ../internal-openvsx or ../external-openvsx instead of this directory.
+    pluginRegistry: {}
+  devEnvironments:
+    # One namespace per user, created on first login.
+    defaultNamespace:
+      autoProvision: true
+      template: <username>-devspaces
+    # One PVC per user keeps the Cline settings (~/.cline) and the home directory.
+    storage:
+      pvcStrategy: per-user
+    persistUserHome:
+      enabled: true
+    # Stop idle workspaces after 30 minutes (operator default). Long agent runs count as
+    # activity only while the editor is open.
+    secondsOfInactivityBeforeIdling: 1800

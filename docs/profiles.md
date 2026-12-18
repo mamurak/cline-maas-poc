@@ -38,7 +38,8 @@ database before the DataScienceCluster enables it.
 | 10 | [`02-identity`](../manifests/02-identity/README.md): `ldap/` (or patch), `group-sync/`, `auth/` | Groups must exist before stage 05 grants access |
 | 11 | [`06-usage-logging`](../manifests/06-usage-logging/README.md): `lokistack/base` (or `custom-ca`), usage logging patch | Optional: `logging-operator/`, `audit-forwarding/`, `logging-console/` |
 
-After the profile stages below, configure the client: [`clients/cline/`](../clients/cline/README.md).
+After the profile stages below, create the Dev Spaces instance and configure the client:
+[`clients/cline/`](../clients/cline/README.md) ("Dev Spaces instance", then the Cline settings).
 
 ## Profile stages
 

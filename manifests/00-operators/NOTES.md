@@ -76,8 +76,8 @@ same. `06-usage-logging/logging-operator/` includes it too.
 - **Tempo:** only for traces. Optional.
 - **OpenShift AI:** `stable-3.5`. The catalog's default channel `stable-3.x` would move to 3.6.
   The operator creates the DSCInitialization `default-dsci` on startup.
-- **Dev Spaces:** the client IDE. The CheCluster is in `reference/dev-cluster/devspaces/` and
-  will be covered by the client samples (`clients/`, planned).
+- **Dev Spaces:** the client IDE. The instance (CheCluster, with the Open VSX choice for
+  air-gapped clusters) is in [`clients/cline/devspaces/checluster/`](../../clients/cline/devspaces/checluster/).
 - **MetalLB:** only for the `gateway/metallb` variant of stage 03.
 
 Left out on purpose:
