@@ -29,6 +29,10 @@ patches:
     patch: |-
       # As in the upstream sample: no listener hostname (upstream warns that hostname filters
       # can cause TLS/SNI problems behind the router), and the service CA certificate.
+      # The test operation stops the build if the listener order in ../base changes.
+      - op: test
+        path: /spec/listeners/0/name
+        value: https
       - op: remove
         path: /spec/listeners/0/hostname
       - op: replace

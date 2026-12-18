@@ -25,9 +25,16 @@ patches:
             ca:
               configMapName: siem-ca
               key: ca-bundle.crt
+      # The test operations stop the build if the pipeline order in ../audit-forwarding changes.
+      - op: test
+        path: /spec/pipelines/0/name
+        value: maas-api-events
       - op: add
         path: /spec/pipelines/0/outputRefs/-
         value: siem-syslog
+      - op: test
+        path: /spec/pipelines/1/name
+        value: maas-admin-changes
       - op: add
         path: /spec/pipelines/1/outputRefs/-
         value: siem-syslog
