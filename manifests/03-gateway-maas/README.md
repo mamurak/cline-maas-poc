@@ -20,7 +20,7 @@ development cluster.
 | `gateway/clusterip-route/` | `base/` with a ClusterIP Service behind a reencrypt Route on the default router | drafted, to test |
 | `connectivity-link/` | Namespace `kuadrant-system`, Kuadrant instance; `authorino-tls-patch.yaml` for the post-Ready step | dry run; equivalent runs on the development cluster |
 | `maas-db/infra-namespace/` | Namespace `redhat-ai-gateway-infra`, so that the database Secret exists before MaaS starts | dry run |
-| `maas-db/postgres-poc/` | Option B: PoC PostgreSQL 16 (PVC, Service, Deployment) and `postgres-creds` template | dry run; equivalent runs on the development cluster |
+| `maas-db/postgres-poc/` | Option B: PoC PostgreSQL 16 (PVC, Service, Deployment) and `postgres-creds` template | dry run of Service and Deployment (the PVC differs from the development cluster's PVC in its immutable storage class); equivalent runs on the development cluster |
 | `maas-db/maas-db-config-secret-template.yaml` | Secret `maas-db-config` for both namespaces (options A and B) | template |
 | `maas-telemetry/` | Merge patch for `MaasTenantConfig default-tenant`: telemetry on, `captureUser` decision | dry run |
 

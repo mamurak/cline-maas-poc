@@ -57,7 +57,8 @@ Every stage from an empty cluster to a working MaaS endpoint now has manifests a
 variant. Not everything is tested:
 
 - Stages 00, 01, 03 (Connectivity Link, database, telemetry) and the LokiStack part of 06 are
-  derived from the development cluster and pass a server-side dry run there. They have not been
+  derived from the development cluster and pass a server-side dry run there (with the
+  exceptions named in the stage READMEs). They have not been
   applied from scratch on an empty cluster (to test).
 - The LDAP identity provider and group sync (stage 02) are to test against a directory.
 - The H200 directories of stages 04, 05, 07, 08 and 09 are not tested on H200 hardware.
@@ -78,7 +79,7 @@ variant. Not everything is tested:
 | 07 Scaling | [`manifests/07-llmd-scaling/`](manifests/07-llmd-scaling/) | Endpoint picker configurations for H200 and L40S: random baseline and prefix-aware llm-d scheduling | **drafted**, L40S runs on dev cluster, H200 to test |
 | 08 Eval Hub | [`manifests/08-evalhub/`](manifests/08-evalhub/) | Eval Hub with a mirrored GuideLLM provider, tokenizer for H200 or L40S, benchmark workloads, optional plain GuideLLM Job | **drafted**, L40S tested on dev cluster, H200 to test |
 | 09 Guardrails (optional) | [`manifests/09-guardrails/`](manifests/09-guardrails/) | Guarded model variant behind NeMo Guardrails: topic moderation (H200 or L40S), optionally harm moderation with Granite Guardian (L40S) | topic L40S **tested on dev cluster**; topic H200 and harm moderation drafted, to test |
-| Client | [`clients/cline/`](clients/cline/) | Cline provider settings, gateway CA in Dev Spaces, MCP server configuration | **drafted**, used on dev cluster |
+| Client | [`clients/cline/`](clients/cline/) | Dev Spaces instance with Open VSX options, Cline provider settings, gateway CA in Dev Spaces, MCP server configuration | **drafted**, used on dev cluster |
 | Runbooks | [`docs/acceptance/`](docs/acceptance/) | One runbook and test procedure per acceptance criterion | [auditability](docs/acceptance/auditability.md) **drafted**, others not written |
 | Audit evidence export | [`scripts/audit-evidence.py`](scripts/audit-evidence.py) | Read-only export of the API key trail, key events, usage per user and admin changes | **tested on dev cluster** |
 | Benchmark report | [`scripts/benchmarks/`](scripts/benchmarks/) | Read-only report for the Eval Hub GuideLLM jobs, with P50 and P99 from the vLLM metrics | **tested on dev cluster** |
@@ -132,7 +133,8 @@ The manifests reference every image by digest; the tags above are for reading. T
 - User workload monitoring enabled.
 - An LDAP directory (for example Active Directory) reachable over LDAPS, with groups for
   administrators and each consumer team.
-- PostgreSQL 14 or later for the MaaS API key store and Eval Hub.
+- PostgreSQL 14 or later for the MaaS API key store, or the PoC PostgreSQL of stage 03 (Eval Hub
+  uses SQLite by default; PostgreSQL is optional for it).
 - S3-compatible object storage and block storage for the LokiStack.
 
 [`scripts/prereq-check.sh`](scripts/README.md) verifies these with read-only commands.

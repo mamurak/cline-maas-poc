@@ -67,7 +67,7 @@ the PowerShell samples in a container), `terraform`, `ansible-lint`.
 | `reference/dev-cluster/` | Inventory of the development cluster configuration mapped to the stages, for reference only (not applied) | exported |
 | `hack/` | Repository tooling (git hooks and installer, placeholder and pin checks, read-only dev cluster export) | done |
 | `scripts/` | Read-only prerequisite check (`prereq-check.sh`), audit evidence export, usage export and showback in `showback/`, benchmark report in `benchmarks/` | prereq check, audit export, usage export and benchmark report tested on dev cluster; showback drafted |
-| `clients/cline/` | Cline provider settings, gateway CA for Dev Spaces, MCP server configuration | drafted |
+| `clients/cline/` | Dev Spaces instance (CheCluster with Open VSX options), Cline provider settings, gateway CA for Dev Spaces, MCP server configuration | drafted |
 | `docs/` | Hardware profiles (`profiles.md`), placeholders (`placeholders.md`), GitOps path (`gitops.md`), runbook per acceptance criterion (`acceptance/`) | auditability runbook drafted, other runbooks not written |
 | `local/` | Customer-specific values and notes (gitignored, never committed) | |
 

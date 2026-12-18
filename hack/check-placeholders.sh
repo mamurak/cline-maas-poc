@@ -11,6 +11,8 @@
 #   - example hostnames (example.com, example.org, example.net)
 #   - RFC 5737 documentation addresses (192.0.2.x, 198.51.100.x, 203.0.113.x)
 #   - CHANGE-ME values from the samples
+#   - the example storage class block-storage (storageClassName) and the example directory
+#     domain DC=example in LDAP DNs
 #
 # Point it at the overlay you apply (for example in local/ or your GitOps repository), not at
 # the stage directories of this repository, which contain placeholders by design.
@@ -23,7 +25,7 @@
 
 set -uo pipefail
 
-pattern='<[a-z][a-z0-9_.-]*>|\b[a-z0-9.-]*example\.(com|org|net)\b|\b(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}\b|CHANGE-ME'
+pattern='<[a-z][a-z0-9_.-]*>|\b[a-z0-9.-]*example\.(com|org|net)\b|\b(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}\b|CHANGE-ME|storageClassName: *block-storage\b|\bDC=example\b'
 
 if [ $# -eq 0 ]; then
   sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'

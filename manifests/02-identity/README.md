@@ -15,7 +15,7 @@ development cluster has none).
 | --- | --- | --- |
 | `auth/` | OpenShift AI dashboard access (`Auth`): administrator group and allowed groups | applied on the development cluster |
 | `ldap/` | OAuth LDAP identity provider (full object and JSON patch), bind password Secret template, CA ConfigMap template | dry run, to test |
-| `group-sync/` | LDAPSyncConfig (Active Directory schema) with group name mapping, hourly CronJob with a least-privilege ServiceAccount, Secret and CA templates | dry run, to test |
+| `group-sync/` | LDAPSyncConfig (Active Directory schema) with group name mapping, hourly CronJob with a least-privilege ServiceAccount, Secret and CA templates | dry run (namespaced objects in an existing namespace, because a dry run does not create the Namespace), to test |
 
 Groups:
 

@@ -14,8 +14,9 @@ finds placeholders left in rendered manifests.
 | Documentation IP ranges (RFC 5737) | `192.0.2.10`, `192.0.2.0/24` | yes |
 | Sample secrets | `CHANGE-ME-...` | yes |
 | Neutral names that work as they are, but that you probably change | `maas-models`, `admins`, `team-a`, `team-b`, `rhoai-admins`, `guardrails-service`, IdP name `corp-ad` | no |
-| Directory DNs | `DC=corp,DC=example,DC=com`, `CN=maas-...,OU=Groups,...` | partly (`example` alone is not matched) |
-| Cluster-specific values | storage class `block-storage`, catalog sources `redhat-operators` and `certified-operators`, `startingCSV` versions, `nvidia.com/gpu.product` values, the `cli` image digest in stage 02 | no |
+| Directory DNs | `DC=corp,DC=example,DC=com`, `CN=maas-...,OU=Groups,...` | partly (`DC=example`; group and bind DNs in another domain are not matched) |
+| Example storage class | `storageClassName: block-storage` (stage 03 PoC PostgreSQL, stage 06 LokiStack); PVCs stay `Pending` if it is left as is | yes |
+| Cluster-specific values | catalog sources `redhat-operators` and `certified-operators`, `startingCSV` versions, `nvidia.com/gpu.product` values, the `cli` image digest in stage 02 | no |
 | Example sizes and limits | token limits, `priority`, `costCenter`, `--max-model-len`, `replicas`, LokiStack size | no |
 
 Values in the last three rows pass the check. Review them against the stage tables.
@@ -84,7 +85,7 @@ when Argo CD can reach a mirror of this repository. See [`gitops.md`](gitops.md)
 
 [`hack/check-placeholders.sh`](../hack/check-placeholders.sh) renders each directory with
 `oc kustomize` (local, no cluster access) or reads each file, and lists every line that still
-matches the patterns in the first four rows of the table above:
+matches the patterns of the rows marked "yes" in the table above:
 
 ```bash
 hack/check-placeholders.sh local/03-gateway local/04-models

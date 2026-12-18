@@ -25,6 +25,11 @@ Design reasoning, alternatives and development cluster observations for
   18 December 2026. The OAuth object was not changed. Note: `oc patch --dry-run=server` prints
   `patched` without the "(server dry run)" suffix; check with `oc get oauth cluster` that nothing
   changed.
+- **Group sync dry run:** `oc apply -k group-sync --dry-run=server` accepts the Namespace and the
+  cluster RBAC, but rejects the namespaced objects because a dry run does not create the
+  Namespace. The ServiceAccount, ConfigMap and CronJob were accepted with the namespace changed
+  to an existing one (18 December 2026). On a cluster where the Namespace exists, or with a real
+  apply, the directory applies in one step.
 
 ## Group sync
 
