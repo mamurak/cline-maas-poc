@@ -116,13 +116,26 @@ Manual, in this order:
    oc get authorino authorino -n kuadrant-system -o jsonpath='{.spec.listener.tls}{"\n"}'
    # check: {"certSecretRef":{"name":"authorino-server-cert"},"enabled":true}
 
-   # c) CA trust for Authorino's calls to maas-api (the Authorino resource has no env field)
+   # c) CA trust for Authorino's calls to maas-api, as the upstream MaaS setup script does
+   #    (the Authorino resource has no env field). Unverified, see the note below.
    oc set env deployment/authorino -n kuadrant-system \
      SSL_CERT_FILE=/etc/ssl/certs/openshift-service-ca/service-ca-bundle.crt \
      REQUESTS_CA_BUNDLE=/etc/ssl/certs/openshift-service-ca/service-ca-bundle.crt
    oc rollout status deployment/authorino -n kuadrant-system
    oc set env deployment/authorino -n kuadrant-system --list | grep -E 'SSL_CERT_FILE|REQUESTS_CA_BUNDLE'
    ```
+
+   **Step c is unverified (to test).** The upstream MaaS setup script sets both variables, but
+   the `authorino` Deployment mounts no volume at `/etc/ssl/certs/openshift-service-ca/`: on the
+   development cluster it mounts only `tls-cert`, so the file the variables point to may not
+   exist, and API key validation works there all the same. Check in the container (this runs a
+   command in the pod, so it is not a read-only check):
+   `oc exec -n kuadrant-system deploy/authorino -- ls -l /etc/ssl/certs/openshift-service-ca/`.
+   Expected: `service-ca-bundle.crt` exists. If it does not, step c has no effect: Authorino
+   uses its default trust store for the calls to `maas-api`. Apply step c anyway to match the
+   upstream procedure, and rely on the end-to-end check instead: after stages 04 and 05, a
+   request with an API key returns HTTP 200 (stage 05, Verify). Authorino calls `maas-api` to
+   validate every API key, so a TLS trust problem shows up there as HTTP 401 or 500.
 
    What survives: on the development cluster the annotation, the TLS listener and both
    variables persisted through operator reconciles for more than a week. If the Kuadrant

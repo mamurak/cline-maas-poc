@@ -78,9 +78,10 @@ or the passthrough Route variant.
   outbound TLS"). The Authorino operator applies the Deployment with server-side apply; the two
   variables belong to another field manager (`kubectl-set`) and persisted after the operator
   reconciled. To test: they survive an operator upgrade.
-- **Open point, to test:** on the development cluster the `authorino` Deployment has no volume
-  at `/etc/ssl/certs/openshift-service-ca/`, the directory `SSL_CERT_FILE` points to, and API key
-  validation works. Check whether the file exists in the container
+- **Open point, to test (also stated in the README, step 3c):** on the development cluster the
+  `authorino` Deployment mounts no volume at `/etc/ssl/certs/openshift-service-ca/`, the
+  directory `SSL_CERT_FILE` points to (volumes and mounts read on 18 December 2026: only
+  `tls-cert`), and API key validation works. Check whether the file exists in the container
   (`oc exec -n kuadrant-system deploy/authorino -- ls /etc/ssl/certs/openshift-service-ca/`).
   Expected: the file exists; if not, find out which trust store Authorino uses for its calls to
   `maas-api` before relying on this step.
