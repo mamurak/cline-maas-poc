@@ -1,0 +1,7 @@
+# Replaces ALL identity providers of the cluster (see oauth.yaml). To append LDAP to existing
+# providers, do not apply this directory; use identity-provider-patch.json.
+# Not included: the Secret and ConfigMap templates (create them first, see the stage README).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - oauth.yaml

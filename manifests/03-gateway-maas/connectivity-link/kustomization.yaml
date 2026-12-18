@@ -1,0 +1,6 @@
+# Apply after the Connectivity Link CSV is Succeeded. authorino-tls-patch.yaml is not a resource:
+# it is used with `oc patch` after Kuadrant is Ready (stage README).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kuadrant.yaml

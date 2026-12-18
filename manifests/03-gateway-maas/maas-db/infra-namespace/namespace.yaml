@@ -1,0 +1,16 @@
+# The MaaS infrastructure namespace: maas-api runs here and reads the Secret maas-db-config here.
+# OpenShift AI creates it when MaaS is enabled (on the development cluster it carries
+# app.kubernetes.io/managed-by=ai-gateway-operator). Creating it first lets the Secret exist
+# before maas-api starts, as in the upstream order (database Secret, Gateway, then MaaS). The
+# MaaS controller accepts an existing namespace and only adds its label
+# opendatahub.io/generated-namespace (models-as-a-service, branch rhoai-3.5,
+# maas-controller/cmd/manager/main.go, ensureManagedNamespaceWithClient).
+#
+# To test: OpenShift AI adopts the pre-created namespace (expected: the labels
+# maas.opendatahub.io/gateway-access=true and opendatahub.io/generated-namespace=true appear
+# and maas-api starts). Fallback: skip this directory, enable MaaS, and create the Secret as soon
+# as the namespace exists; the controller retries until the Secret is there.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: redhat-ai-gateway-infra

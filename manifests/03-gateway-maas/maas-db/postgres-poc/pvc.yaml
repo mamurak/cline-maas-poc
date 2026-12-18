@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      # API key metadata is small; 20Gi as on the development cluster.
+      storage: 20Gi
+  # Placeholder: your block storage class (oc get storageclass). Remove the line to use the
+  # default storage class.
+  storageClassName: block-storage
+  volumeMode: Filesystem

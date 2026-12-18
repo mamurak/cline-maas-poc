@@ -1,0 +1,15 @@
+# LDAP group sync. Create the Secret and the CA ConfigMap from the templates first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - sync-config.yaml
+  - cronjob.yaml
+images:
+  # The cli image of the cluster release, by digest. This digest is OpenShift 4.22.24 (the
+  # development cluster). Replace it with your cluster's value:
+  #   oc get istag cli:latest -n openshift -o jsonpath='{.image.dockerImageReference}'
+  - name: ocp-cli
+    newName: quay.io/openshift-release-dev/ocp-v4.0-art-dev
+    digest: sha256:38d26e20e576cbb92cd7ed1b5e5d5eb65004babe43415aaaa6eb3ecd7fd2e457
