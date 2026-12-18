@@ -145,10 +145,11 @@ dashes: `cs-redhat-operator-index-v4-22` and `cs-certified-operator-index-v4-22`
 Subscriptions in stage 00 and in `manifests/06-usage-logging/logging-operator/` name a catalog in
 `spec.source`. Use one of these approaches:
 
-- **Keep the generated names** and set `spec.source` in every Subscription to the generated name
-  (placeholder `<mirror-catalog-source>` in stage 00, for example
-  `cs-redhat-operator-index-v4-22`; `cs-certified-operator-index-v4-22` for the NVIDIA GPU
-  Operator).
+- **Keep the generated names** and set them in the Kustomize Component
+  `manifests/00-operators/catalog-source/kustomization.yaml`: replace `redhat-operators` with
+  `cs-redhat-operator-index-v4-22` and `certified-operators` with
+  `cs-certified-operator-index-v4-22` (NVIDIA GPU Operator). Every operator directory of stage 00
+  and `06-usage-logging/logging-operator/` include this Component.
 - **Rename** the generated CatalogSources to `redhat-operators` and `certified-operators` before
   you apply them, after disabling the default sources
   (`oc patch operatorhub cluster --type merge -p '{"spec":{"disableAllDefaultSources":true}}'`).

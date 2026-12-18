@@ -26,7 +26,7 @@ idempotent and free of secrets.
           |                       |                              |
           v                       v                              v
    Gemma 4 31B (FP8)        gpt-oss-120b              optional: NeMo Guardrails
-   llm-d + vLLM             llm-d + vLLM              (topic moderation)
+   llm-d + vLLM             llm-d + vLLM              (topic, optionally harm moderation)
           |
    usage logs -> LokiStack "usage" (S3)    metrics -> user workload monitoring
    identity: OpenShift OAuth with LDAP (Active Directory) and group sync
@@ -47,32 +47,46 @@ idempotent and free of secrets.
 - **Client:** Cline with the OpenAI Compatible provider, and an MCP tool server over Streamable
   HTTP.
 - **Optional guardrails:** a guarded model variant in MaaS, served through NeMo Guardrails with a
-  topic check that keeps conversations on code transformation.
+  topic check that keeps conversations on code transformation, and optionally a harm check with
+  Granite Guardian.
 
 ## Status
 
+Every stage from an empty cluster to a working MaaS endpoint now has manifests and a README
+(Purpose, Prerequisites, Apply, Verify, Troubleshooting), with the manual steps and the GitOps
+variant. Not everything is tested:
+
+- Stages 00, 01, 03 (Connectivity Link, database, telemetry) and the LokiStack part of 06 are
+  derived from the development cluster and pass a server-side dry run there. They have not been
+  applied from scratch on an empty cluster (to test).
+- The LDAP identity provider and group sync (stage 02) are to test against a directory.
+- The H200 directories of stages 04, 05, 07, 08 and 09 are not tested on H200 hardware.
+- Not written yet: the runbooks for the acceptance criteria other than auditability, and a values
+  file for the OpenShift AI GitOps chart.
+
 | Stage | Directory | Content | Status |
 | --- | --- | --- | --- |
-| Prerequisite checks | `scripts/` | Read-only `oc` checks against the prerequisites | planned |
-| 00 Operators | `manifests/00-operators/` | Operator subscriptions | planned |
-| 01 OpenShift AI | `manifests/01-rhoai/` | GitOps chart values, DSCInitialization, DataScienceCluster | planned |
-| 02 Identity | [`manifests/02-identity/`](manifests/02-identity/) | LDAP identity provider, group sync CronJob, OpenShift AI dashboard access | dashboard access **drafted**, LDAP planned |
-| 03 Gateway and MaaS | [`manifests/03-gateway-maas/`](manifests/03-gateway-maas/) | Gateway with LoadBalancer, MetalLB or Route exposure; Connectivity Link, MaaS with PostgreSQL | gateway **drafted**, Connectivity Link and MaaS planned |
-| 04 Models | [`manifests/04-models/`](manifests/04-models/) | LLMInferenceService and MaaSModelRef for H200 and L40S | **drafted** |
-| 05 Subscriptions | [`manifests/05-subscriptions/`](manifests/05-subscriptions/) | Access policy, subscriptions and token limits per group | **drafted** |
-| 06 Usage logging | [`manifests/06-usage-logging/`](manifests/06-usage-logging/) | LokiStack and MaaS usage logging; forwarding of API key events and API audit events; console log view | audit forwarding **drafted**, console log view tested on dev cluster, LokiStack and usage logging planned |
-| 07 Scaling | [`manifests/07-llmd-scaling/`](manifests/07-llmd-scaling/) | Endpoint picker configurations: random baseline and prefix-aware llm-d scheduling, with switching procedure and metrics | **drafted** |
-| 08 Eval Hub | [`manifests/08-evalhub/`](manifests/08-evalhub/) | Eval Hub (SQLite) with a mirrored GuideLLM provider, tokenizer through S3, benchmark workloads, optional plain GuideLLM Job | **drafted**, tested on dev cluster |
-| 09 Guardrails (optional) | [`manifests/09-guardrails/`](manifests/09-guardrails/) | Guarded model variant behind NeMo Guardrails topic moderation, next to the unguarded model | **drafted** |
-| Client samples | `clients/` | Cline provider settings, MCP server configuration | planned |
-| Runbooks | [`docs/acceptance/`](docs/acceptance/) | One runbook and test procedure per acceptance criterion | auditability **drafted**, others planned |
+| Mirroring | [`mirror/`](mirror/) | oc-mirror v2 ImageSetConfiguration with every operator, model and helper image | **drafted**, full mirror run to test |
+| Prerequisite checks | [`scripts/prereq-check.sh`](scripts/README.md) | Read-only `oc` checks against the prerequisites | **tested on dev cluster** |
+| 00 Operators | [`manifests/00-operators/`](manifests/00-operators/) | Operator subscriptions pinned to tested versions, catalog source as a parameter, GPU instances | **drafted**, server dry run on dev cluster |
+| 01 OpenShift AI | [`manifests/01-rhoai/`](manifests/01-rhoai/) | User workload monitoring, DSCInitialization (optional tracing), DataScienceCluster with MaaS, dashboard configuration | **drafted**, server dry run on dev cluster |
+| 02 Identity | [`manifests/02-identity/`](manifests/02-identity/) | LDAP identity provider, group sync CronJob, OpenShift AI dashboard access | dashboard access applied on dev cluster; LDAP and group sync **drafted**, to test |
+| 03 Gateway and MaaS | [`manifests/03-gateway-maas/`](manifests/03-gateway-maas/) | Gateway with LoadBalancer, MetalLB or Route exposure; Connectivity Link with the Authorino steps; MaaS database; MaaS telemetry | gateway runs on dev cluster; other parts **drafted**, server dry run on dev cluster |
+| 04 Models | [`manifests/04-models/`](manifests/04-models/) | LLMInferenceService and MaaSModelRef for H200, L40S and mixed clusters; optional models | **drafted**, L40S runs on dev cluster |
+| 05 Subscriptions | [`manifests/05-subscriptions/`](manifests/05-subscriptions/) | Access policy, subscriptions and token limits per group | **drafted**, `l40s/` tested on dev cluster |
+| 06 Usage logging | [`manifests/06-usage-logging/`](manifests/06-usage-logging/) | LokiStack and MaaS usage logging; forwarding of API key events and API audit events; console log view | LokiStack and usage logging **drafted**, server dry run on dev cluster; console view tested on dev cluster; audit forwarding to test |
+| 07 Scaling | [`manifests/07-llmd-scaling/`](manifests/07-llmd-scaling/) | Endpoint picker configurations for H200 and L40S: random baseline and prefix-aware llm-d scheduling | **drafted**, L40S runs on dev cluster, H200 to test |
+| 08 Eval Hub | [`manifests/08-evalhub/`](manifests/08-evalhub/) | Eval Hub with a mirrored GuideLLM provider, tokenizer for H200 or L40S, benchmark workloads, optional plain GuideLLM Job | **drafted**, L40S tested on dev cluster, H200 to test |
+| 09 Guardrails (optional) | [`manifests/09-guardrails/`](manifests/09-guardrails/) | Guarded model variant behind NeMo Guardrails: topic moderation (H200 or L40S), optionally harm moderation with Granite Guardian (L40S) | topic L40S **tested on dev cluster**; topic H200 and harm moderation drafted, to test |
+| Client | [`clients/cline/`](clients/cline/) | Cline provider settings, gateway CA in Dev Spaces, MCP server configuration | **drafted**, used on dev cluster |
+| Runbooks | [`docs/acceptance/`](docs/acceptance/) | One runbook and test procedure per acceptance criterion | [auditability](docs/acceptance/auditability.md) **drafted**, others not written |
 | Audit evidence export | [`scripts/audit-evidence.py`](scripts/audit-evidence.py) | Read-only export of the API key trail, key events, usage per user and admin changes | **tested on dev cluster** |
 | Benchmark report | [`scripts/benchmarks/`](scripts/benchmarks/) | Read-only report for the Eval Hub GuideLLM jobs, with P50 and P99 from the vLLM metrics | **tested on dev cluster** |
 | Usage export and showback | [`scripts/showback/`](scripts/showback/) | Usage export from the MaaS usage logs and example showback per cost center, user and model (price per 1,000 tokens as parameter, worked example at 1 EUR) | **drafted**, export tested on dev cluster |
 | Code transformation samples | [`samples/code-transformation/`](samples/code-transformation/) | Legacy PowerShell, netsh and Bash scripts to transform; Cline results for PS-1, SH-2 and SH-3 in [`transformed/`](samples/code-transformation/transformed/) | **drafted**, 3 of 10 transformed |
 | Network troubleshooting samples | [`samples/network-troubleshooting/`](samples/network-troubleshooting/) | Synthetic network logs with planted incidents for an agent to investigate through the Splunk MCP Server | **drafted** |
 | Splunk for development | [`dev/splunk/`](dev/splunk/) | Standalone Splunk with the Splunk MCP Server app on a development cluster, for testing only (not a stage) | **tested on dev cluster** |
-| Development cluster reference | [`reference/dev-cluster/`](reference/dev-cluster/) | Cleaned export of a working development installation, for comparison (not applied) | **exported** |
+| Development cluster reference | [`reference/dev-cluster/`](reference/dev-cluster/) | Inventory of a working development installation, mapped to the stages (not applied) | **exported** |
 
 ## Versions
 
@@ -94,12 +108,16 @@ Models (Red Hat ModelCar images from `registry.redhat.io`):
 | gpt-oss-120b | `rhai/modelcar-gpt-oss-120b-essential:3.0` | 1x H200 |
 | Gemma 4 31B instruct, FP8-dynamic | `rhai/modelcar-redhatai-gemma-4-31b-it-fp8-dynamic:3.0` | 2x L40S per replica |
 | gpt-oss-120b | `rhai/modelcar-gpt-oss-120b-essential:3.0` | 4x L40S |
-| Granite Guardian 3.2 5B (optional) | `rhai/modelcar-granite-guardian-3-2-5b:3.0` | 1x L40S |
+| Granite Guardian 3.2 5B (optional, stage 09 harm moderation, not tested) | `rhai/modelcar-granite-guardian-3-2-5b:3.0`, by digest in the manifest | 1x L40S |
 
 Optional, not validated by Red Hat: Inkling 2 Mini and Nemotron 3.5 Super VL 120B-A12B NVFP4,
 each on 1x H200, with the model files in S3 and the upstream vLLM 0.35.0 image
 (`docker.io/vllm/vllm-openai:v0.35.0`). See
-[`manifests/04-models/README.md`](manifests/04-models/README.md#inkling-2-mini).
+[`inkling-2-mini/`](manifests/04-models/inkling-2-mini/README.md) and
+[`nemotron-3-5-super-vl/`](manifests/04-models/nemotron-3-5-super-vl/README.md).
+
+The manifests reference every image by digest; the tags above are for reading. The mirror list in
+[`mirror/imageset-config.yaml`](mirror/imageset-config.yaml) contains all of them.
 
 ## Prerequisites (summary)
 
@@ -117,16 +135,23 @@ each on 1x H200, with the model files in S3 and the upstream vLLM 0.35.0 image
 - PostgreSQL 14 or later for the MaaS API key store and Eval Hub.
 - S3-compatible object storage and block storage for the LokiStack.
 
-The prerequisite check script (planned) verifies these with read-only commands.
+[`scripts/prereq-check.sh`](scripts/README.md) verifies these with read-only commands.
 
 ## How to use it
 
-1. Clone the repository and read the README of the stage you are about to apply.
-2. Put your environment values (hostnames, groups, storage endpoints) in `local/`, which is
-   ignored by git, or in your own GitOps overlay. Never commit real values or secrets.
-3. Review the rendered manifests: `oc kustomize manifests/<stage>/<dir>`.
-4. Apply the stages in order: `oc apply -k manifests/<stage>/<dir>`.
-5. Run the checks and the test procedure for the stage, and compare with the expected results.
+1. Pick your hardware profile in [`docs/profiles.md`](docs/profiles.md). It lists the directory
+   of each stage in apply order, the GPUs each one needs, and which directories replace each
+   other.
+2. Mirror the content ([`mirror/`](mirror/README.md)) and run the
+   [prerequisite check](scripts/README.md).
+3. Put your environment values (hostnames, groups, storage endpoints) in overlays in `local/`,
+   which is ignored by git, or in a private repository. Never commit real values or secrets.
+   [`docs/placeholders.md`](docs/placeholders.md) lists the placeholders and shows an overlay;
+   `hack/check-placeholders.sh` finds the ones you missed.
+4. For each stage, read its README, review the rendered manifests
+   (`oc kustomize <dir>`), apply them (`oc apply -k <dir>`) or sync them with Argo CD
+   ([`docs/gitops.md`](docs/gitops.md)), do the manual steps, and run the checks under Verify.
+5. Configure the client: [`clients/cline/`](clients/cline/README.md).
 
 ## Conventions
 

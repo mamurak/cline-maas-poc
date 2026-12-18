@@ -59,15 +59,16 @@ the PowerShell samples in a container), `terraform`, `ansible-lint`.
 
 | Path | Content | Status |
 | --- | --- | --- |
-| `manifests/<NN>-<stage>/` | Kustomize directories, numbered in apply order (00 operators to 09 guardrails) | `04-models`, `05-subscriptions`, `07-llmd-scaling`, `08-evalhub` and `09-guardrails` drafted, `02-identity` and `03-gateway-maas` partly, others planned |
+| `manifests/<NN>-<stage>/` | Kustomize directories, numbered in apply order (00 operators to 09 guardrails); each has a README (Purpose, Prerequisites, Placeholders, Apply, Verify, Troubleshooting) and a `NOTES.md` for background | all stages drafted; 00, 01, 03 and 06 server dry run only; L40S paths of 04, 05, 07, 08 and 09 tested on dev cluster; H200 and LDAP to test |
+| `mirror/` | oc-mirror v2 ImageSetConfiguration for operators, ModelCars and helper images | drafted, full mirror run to test |
 | `samples/code-transformation/` | Synthetic legacy scripts (PowerShell, netsh, Bash) for the code transformation use case, with briefs and review criteria; Cline results for PS-1, SH-2, SH-3 in `transformed/` | drafted, 3 of 10 transformed |
 | `samples/network-troubleshooting/` | Synthetic network log generator, HEC loader Job and troubleshooting scenarios with answer key | drafted |
 | `dev/` | Test fixtures for development clusters only, not applied to the target (`dev/splunk/`: Splunk with the MCP Server app) | tested on dev cluster |
-| `reference/dev-cluster/` | Cleaned export of the development cluster configuration, for reference only (not applied) | exported 9 Dec |
-| `hack/` | Repository tooling (git hooks and installer, read-only dev cluster export) | done |
-| `scripts/` | Read-only prerequisite checks (planned); usage export and showback in `showback/`; benchmark report in `benchmarks/` | showback drafted, export and benchmark report tested on dev cluster |
-| `clients/` | Cline provider settings and MCP server configuration samples | planned |
-| `docs/acceptance/` | Runbook and test procedure per acceptance criterion | auditability drafted, others planned |
+| `reference/dev-cluster/` | Inventory of the development cluster configuration mapped to the stages, for reference only (not applied) | exported |
+| `hack/` | Repository tooling (git hooks and installer, placeholder check, read-only dev cluster export) | done |
+| `scripts/` | Read-only prerequisite check (`prereq-check.sh`), audit evidence export, usage export and showback in `showback/`, benchmark report in `benchmarks/` | prereq check, audit export, usage export and benchmark report tested on dev cluster; showback drafted |
+| `clients/cline/` | Cline provider settings, gateway CA for Dev Spaces, MCP server configuration | drafted |
+| `docs/` | Hardware profiles (`profiles.md`), placeholders (`placeholders.md`), GitOps path (`gitops.md`), runbook per acceptance criterion (`acceptance/`) | auditability runbook drafted, other runbooks not written |
 | `local/` | Customer-specific values and notes (gitignored, never committed) | |
 
 The root `README.md` lists every stage and its status.
