@@ -65,7 +65,7 @@ the PowerShell samples in a container), `terraform`, `ansible-lint`.
 | `samples/network-troubleshooting/` | Synthetic network log generator, HEC loader Job and troubleshooting scenarios with answer key | drafted |
 | `dev/` | Test fixtures for development clusters only, not applied to the target (`dev/splunk/`: Splunk with the MCP Server app) | tested on dev cluster |
 | `reference/dev-cluster/` | Inventory of the development cluster configuration mapped to the stages, for reference only (not applied) | exported |
-| `hack/` | Repository tooling (git hooks and installer, placeholder check, read-only dev cluster export) | done |
+| `hack/` | Repository tooling (git hooks and installer, placeholder and pin checks, read-only dev cluster export) | done |
 | `scripts/` | Read-only prerequisite check (`prereq-check.sh`), audit evidence export, usage export and showback in `showback/`, benchmark report in `benchmarks/` | prereq check, audit export, usage export and benchmark report tested on dev cluster; showback drafted |
 | `clients/cline/` | Cline provider settings, gateway CA for Dev Spaces, MCP server configuration | drafted |
 | `docs/` | Hardware profiles (`profiles.md`), placeholders (`placeholders.md`), GitOps path (`gitops.md`), runbook per acceptance criterion (`acceptance/`) | auditability runbook drafted, other runbooks not written |
@@ -152,6 +152,7 @@ Before committing:
 oc kustomize manifests/<stage>/<dir>                 # every kustomization builds
 oc apply -k manifests/<stage>/<dir> --dry-run=server # only on a dev cluster where the CRDs exist
 bash -n <script>.sh                                  # syntax of shell scripts
+hack/check-pins.py                                   # operator pins agree: stage 00/06, mirror, prereq check
 grep -rn $'\u2014' --exclude-dir=.git .              # no em dashes
 ```
 

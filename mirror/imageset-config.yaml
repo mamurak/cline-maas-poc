@@ -5,9 +5,10 @@
 # by digest. Images that an operator brings with it (its bundle's relatedImages) need no entry.
 # See README.md in this directory for the procedure and a table of what each entry is for.
 #
-# Versions are pinned to the Subscriptions in reference/dev-cluster/operators/ and
-# manifests/06-usage-logging/logging-operator/subscription.yaml. Keep both in sync: a
-# Subscription whose startingCSV is not in the mirrored catalog never installs.
+# Versions match the startingCSV of the Subscriptions in manifests/00-operators/*/operator.yaml
+# and manifests/06-usage-logging/logging-operator/subscription.yaml. Keep them in sync (check:
+# hack/check-pins.py): a Subscription whose startingCSV is not in the mirrored catalog never
+# installs.
 #
 # minVersion and maxVersion are bundle versions (CSV spec.version), not CSV names. With both
 # set to the same value, exactly one bundle per package is mirrored. To allow z-stream updates,
@@ -99,8 +100,8 @@ mirror:
         - name: nfd
           channels:
             - name: stable
-              minVersion: 4.22.0-202611210521
-              maxVersion: 4.22.0-202611210521
+              minVersion: 4.22.0-202612081239
+              maxVersion: 4.22.0-202612081239
         # OpenShift AI monitoring stack (metrics, Perses dashboards).
         - name: cluster-observability-operator
           channels:
@@ -153,11 +154,12 @@ mirror:
               minVersion: 0.22.0-6
               maxVersion: 0.22.0-6
         # Optional, stage 03 metallb/ variant: MetalLB, only if the platform has no load
-        # balancer. Not pinned (the channel head at mirror time is taken); pin it once you
-        # know the version you install.
+        # balancer. Like NFD, MetalLB follows the OpenShift z-stream.
         - name: metallb-operator
           channels:
             - name: stable
+              minVersion: 4.22.0-202612090832
+              maxVersion: 4.22.0-202612090832
         # Optional: OpenShift GitOps, only if you apply the stages with Argo CD.
         - name: openshift-gitops-operator
           channels:
@@ -204,11 +206,12 @@ mirror:
     # Optional: only for the harm moderation guardrail.
     - name: registry.redhat.io/rhai/modelcar-granite-guardian-3-2-5b@sha256:331f3819916f7ed57655348f0c14de8b27b6536ff427821d78a615de8298a47c
 
-    # --- Stage 03: PoC PostgreSQL for the MaaS API key store ----------------------------
-    # PostgreSQL 16 (Red Hat). Used by the PoC database in reference/dev-cluster/maas/postgres.yaml
-    # (to be moved into stage 03). Not needed if you use an existing PostgreSQL 14 or later.
-    # The OpenShift AI bundle lists a postgresql-16 image too, but with another digest.
-    - name: registry.redhat.io/rhel9/postgresql-16@sha256:18c881e262861c94e59de14b4723c635acc5c5d82ce59297341a2feebc3ab05e
+    # --- Stage 03: PoC PostgreSQL for the MaaS API key store (safety net) -----------------
+    # PostgreSQL 16 (Red Hat), used by manifests/03-gateway-maas/maas-db/postgres-poc/. The
+    # digest is from the relatedImages of rhods-operator.3.5.2, so the OpenShift AI bundle should
+    # bring it; listed here so that the PoC database starts even if it does not. To test as for
+    # the Istio entries below. Not needed if you use an existing PostgreSQL 14 or later.
+    - name: registry.redhat.io/rhel9/postgresql-16@sha256:927a200365a7e8cdcb1d7661a8039b5261b8756c25869be03fdf28d9209cbcd1
 
     # --- Stage 03: Gateway API proxies (safety net) --------------------------------------
     # istiod and the gateway proxy as observed on OpenShift 4.22.24 (pods in openshift-ingress).
@@ -232,7 +235,5 @@ mirror:
     # ImageDigestMirrorSet covers it, any hand-written one must too.
     - name: registry.access.redhat.com/ubi9/python-312@sha256:60c08b3414305643792fcd0eecec0060483782c382e5fff67ebdd032a55b03cb
 
-    # --- Placeholders for stages written later --------------------------------------------
-    # Stage 02 group sync CronJob: if it runs `oc adm groups sync` in a container, add the
-    # image it uses by digest here, for example:
-    # - name: registry.redhat.io/openshift4/ose-cli-rhel9@sha256:<digest>
+    # Not listed: the cli image of the stage 02 group sync CronJob. It is part of the OpenShift
+    # release payload, which you mirror with the platform release.

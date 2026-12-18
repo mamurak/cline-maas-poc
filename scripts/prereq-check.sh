@@ -76,7 +76,7 @@ declare -A DESCRIPTION=(
 )
 
 # Operators: label|CSV name prefix|pinned version (empty: any)|required or optional|note
-# Versions as pinned in stage 00 (reference/dev-cluster/operators/) and stage 06.
+# Versions as pinned in stage 00 (manifests/00-operators/*/operator.yaml) and stage 06.
 OPERATORS=(
   "OpenShift AI|rhods-operator.|3.5.2|required|"
   "Connectivity Link|rhcl-operator.|1.4.4|required|"
@@ -85,16 +85,16 @@ OPERATORS=(
   "DNS operator|dns-operator.|1.4.3|required|dependency of Connectivity Link"
   "cert-manager|cert-manager-operator.|1.21.0|required|"
   "Leader Worker Set|leader-worker-set.|1.0.1|required|"
-  "Node Feature Discovery|nfd.||required|"
+  "Node Feature Discovery|nfd.|4.22.0-202612081239|required|"
   "NVIDIA GPU Operator|gpu-operator-certified.|26.7.3|required|"
   "Cluster Observability|cluster-observability-operator.|1.5.6|required|"
-  "OpenTelemetry|opentelemetry-operator.||required|"
+  "OpenTelemetry|opentelemetry-operator.|0.158.0-202611240509|required|"
   "Loki|loki-operator.|6.6.3|required|"
   "Dev Spaces|devspacesoperator.|3.31.5|optional|client workspaces"
   "DevWorkspace|devworkspace-operator.||optional|dependency of Dev Spaces"
   "OpenShift Logging|cluster-logging.|6.6.3|optional|stage 06 audit forwarding"
-  "Tempo|tempo-operator.||optional|tracing"
-  "MetalLB|metallb-operator.||optional|stage 03 metallb/ variant"
+  "Tempo|tempo-operator.|0.22.0-6|optional|tracing"
+  "MetalLB|metallb-operator.|4.22.0-202612090832|optional|stage 03 metallb/ variant"
 )
 
 # Packages in the mirrored catalog: package|channel|version|red-hat or certified|required or optional
@@ -108,7 +108,7 @@ PACKAGES=(
   "servicemeshoperator3|stable|3.3.8|red-hat|required"
   "openshift-cert-manager-operator|stable-v1|1.21.0|red-hat|required"
   "leader-worker-set|stable-v1.0|1.0.1|red-hat|required"
-  "nfd|stable|4.22.0-202611210521|red-hat|required"
+  "nfd|stable|4.22.0-202612081239|red-hat|required"
   "cluster-observability-operator|stable|1.5.6|red-hat|required"
   "opentelemetry-product|stable|0.158.0-202611240509|red-hat|required"
   "loki-operator|stable-6.6|6.6.3|red-hat|required"
@@ -116,6 +116,7 @@ PACKAGES=(
   "devworkspace-operator|fast|1.1.1|red-hat|optional"
   "cluster-logging|stable-6.6|6.6.3|red-hat|optional"
   "tempo-product|stable|0.22.0-6|red-hat|optional"
+  "metallb-operator|stable|4.22.0-202612090832|red-hat|optional"
   "gpu-operator-certified|v26.7|26.7.3|certified|required"
 )
 

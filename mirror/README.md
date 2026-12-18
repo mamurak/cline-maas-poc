@@ -39,10 +39,12 @@ connected.
 
 ## Versions
 
-The versions match the Subscriptions in [`reference/dev-cluster/operators/`](../reference/dev-cluster/operators/)
-and [`manifests/06-usage-logging/logging-operator/subscription.yaml`](../manifests/06-usage-logging/logging-operator/subscription.yaml).
-Stage 00 pins the same versions with `startingCSV`. If you change one, change the other: a
-Subscription whose `startingCSV` is not in the mirrored catalog never installs.
+The versions match the `startingCSV` of the Subscriptions in
+[`manifests/00-operators/`](../manifests/00-operators/README.md) and
+[`manifests/06-usage-logging/logging-operator/subscription.yaml`](../manifests/06-usage-logging/logging-operator/subscription.yaml),
+and the pins in [`scripts/prereq-check.sh`](../scripts/prereq-check.sh). If you change one, change
+the others: a Subscription whose `startingCSV` is not in the mirrored catalog never installs.
+[`hack/check-pins.py`](../hack/check-pins.py) compares the three.
 
 `minVersion` and `maxVersion` are bundle versions (`oc get csv -o jsonpath='{.spec.version}'`), not
 CSV names. With both set to the same value, exactly one bundle is mirrored per package, and OLM
@@ -190,7 +192,7 @@ bundles above. Set the chart's catalog source value to the mirrored catalog (see
 | `servicemeshoperator3` | `stable` | 3.3.8 | Red Hat | istiod and gateway proxy for Gateway API, installed by the ingress operator (stage 03) | yes |
 | `openshift-cert-manager-operator` | `stable-v1` | 1.21.0 | Red Hat | OpenShift AI prerequisite | yes |
 | `leader-worker-set` | `stable-v1.0` | 1.0.1 | Red Hat | OpenShift AI prerequisite (multi-node deployments) | yes |
-| `nfd` | `stable` | 4.22.0-202611210521 | Red Hat | GPU node labels | yes |
+| `nfd` | `stable` | 4.22.0-202612081239 | Red Hat | GPU node labels | yes |
 | `cluster-observability-operator` | `stable` | 1.5.6 | Red Hat | OpenShift AI monitoring, console log view (stage 06) | yes |
 | `opentelemetry-product` | `stable` | 0.158.0-202611240509 | Red Hat | OpenShift AI monitoring, MaaS usage logging (stage 06) | yes |
 | `loki-operator` | `stable-6.6` | 6.6.3 | Red Hat | LokiStack `usage` (stage 06) | yes |
@@ -199,7 +201,7 @@ bundles above. Set the chart's catalog source value to the mirrored catalog (see
 | `devworkspace-operator` | `fast` | 1.1.1 | Red Hat | dependency of `devspaces` | yes, for the client |
 | `cluster-logging` | `stable-6.6` | 6.6.3 | Red Hat | forwarding of maas-api events and the API audit log (stage 06) | optional |
 | `tempo-product` | `stable` | 0.22.0-6 | Red Hat | OpenShift AI tracing | optional |
-| `metallb-operator` | `stable` | channel head | Red Hat | gateway address without a platform load balancer (stage 03 `metallb/`) | optional |
+| `metallb-operator` | `stable` | 4.22.0-202612090832 | Red Hat | gateway address without a platform load balancer (stage 03 `metallb/`) | optional |
 | `openshift-gitops-operator` | `latest` | 1.22.5 | Red Hat | applying the stages with Argo CD | optional |
 
 Not included: `odf-operator` and `rhbk-operator`, which the development cluster uses for storage
@@ -215,7 +217,7 @@ OLM.
 | `registry.redhat.io/rhai/modelcar-redhatai-gemma-4-31b-it-fp8-dynamic@sha256:8ad03657...` | stage 04 `l40s/gemma-4-31b/`, `h200-l40s/`; stage 08 `tokenizer/copy-job.yaml` | yes, with L40S |
 | `docker.io/vllm/vllm-openai@sha256:2bc6605f...` | stage 04 `inkling-2-mini/`, `nemotron-3-5-super-vl/` (upstream vLLM 0.35.0, not supported by Red Hat) | optional |
 | `registry.redhat.io/rhai/modelcar-granite-guardian-3-2-5b@sha256:331f3819...` | stage 09 `granite-model/l40s/` (Granite Guardian for harm moderation, drafted, not tested) | optional |
-| `registry.redhat.io/rhel9/postgresql-16@sha256:18c881e2...` | PoC PostgreSQL for the MaaS API key store (`reference/dev-cluster/maas/postgres.yaml`, moving to stage 03) | optional, if no existing PostgreSQL |
+| `registry.redhat.io/rhel9/postgresql-16@sha256:927a2003...` | PoC PostgreSQL for the MaaS API key store (`manifests/03-gateway-maas/maas-db/postgres-poc/`); safety net, the OpenShift AI bundle should bring it | optional, if no existing PostgreSQL |
 | `registry.redhat.io/openshift-service-mesh/istio-pilot-rhel9@sha256:0da1ad17...` | istiod for Gateway API, as observed on OpenShift 4.22.24 | safety net, see above |
 | `registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9@sha256:c0b1b941...` | gateway proxy (`maas-default-gateway`), as observed on OpenShift 4.22.24 | safety net, see above |
 | `quay.io/evalhub/community-guidellm@sha256:f5b0eef6...` | stage 08 GuideLLM provider and Job | optional, benchmarks |
@@ -224,7 +226,7 @@ OLM.
 The full digests are in `imageset-config.yaml`. To find new digest references after a change:
 
 ```bash
-grep -rhoE '[a-z0-9.-]+\.[a-z]{2,}/[^ "@]+@sha256:[0-9a-f]{64}' manifests samples reference/dev-cluster/maas \
+grep -rhoE '[a-z0-9.-]+\.[a-z]{2,}/[^ "@]+@sha256:[0-9a-f]{64}' manifests samples clients \
   | sort -u
 ```
 
