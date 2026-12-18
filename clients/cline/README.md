@@ -36,8 +36,11 @@ oc get checluster devspaces -n openshift-devspaces -o jsonpath='{.status.chePhas
 # expected: Active https://devspaces.<apps domain>
 ```
 
-All three variants pass a server-side dry run against the CheCluster CRD of Dev Spaces 3.31.5 on
-the development cluster. The development cluster's own instance has the defaults of `base/`
+The CheCluster of all three variants passes a server-side dry run against the CheCluster CRD of
+Dev Spaces 3.31.5 on the development cluster, run in the existing Dev Spaces namespace. A plain
+`oc apply -k ... --dry-run=server` rejects the CheCluster with "namespaces openshift-devspaces not
+found", because a dry run does not create the Namespace of the same apply; a real apply creates
+the Namespace first and works in one step. The development cluster's own instance has the defaults of `base/`
 (it runs in `openshift-operators`; this directory uses `openshift-devspaces`). The Dev Spaces
 namespace is the namespace of the CheCluster: use it for the CA ConfigMap below.
 

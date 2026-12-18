@@ -14,6 +14,10 @@
 #   - the example storage class block-storage (storageClassName) and the example directory
 #     domain DC=example in LDAP DNs
 #
+# Not reported: the Dev Spaces namespace template variables <username> and <userid> (for
+# example `template: <username>-devspaces` in a CheCluster). They are valid values, so they are
+# masked before matching; other placeholders on the same line are still reported.
+#
 # Point it at the overlay you apply (for example in local/ or your GitOps repository), not at
 # the stage directories of this repository, which contain placeholders by design.
 #
@@ -24,6 +28,9 @@
 # Exit code: 0 no placeholders found, 1 placeholders found, 2 usage or render error.
 
 set -uo pipefail
+
+# Template variables that look like placeholders but are valid values (see the header).
+template_vars='<(username|userid)>'
 
 pattern='<[a-z][a-z0-9_.-]*>|\b[a-z0-9.-]*example\.(com|org|net)\b|\b(192\.0\.2|198\.51\.100|203\.0\.113)\.[0-9]{1,3}\b|CHANGE-ME|storageClassName: *block-storage\b|\bDC=example\b'
 
@@ -47,7 +54,15 @@ for target in "$@"; do
     exit 2
   fi
 
-  hits=$(printf '%s\n' "$rendered" | grep -nE "$pattern" || true)
+  # Match on a copy with the template variables masked; print the original lines.
+  lines=$(printf '%s\n' "$rendered" | sed -E "s/$template_vars/TEMPLATE_VAR/g" \
+    | grep -nE "$pattern" | cut -d: -f1 || true)
+  hits=""
+  if [ -n "$lines" ]; then
+    hits=$(printf '%s\n' "$rendered" | awk -v want="$(printf '%s\n' "$lines" | tr '\n' ' ')" '
+      BEGIN { n = split(want, w, " "); for (i = 1; i <= n; i++) keep[w[i]] = 1 }
+      (NR in keep) { print NR ":" $0 }')
+  fi
   if [ -n "${PLACEHOLDER_IGNORE:-}" ] && [ -n "$hits" ]; then
     hits=$(printf '%s\n' "$hits" | grep -vE "$PLACEHOLDER_IGNORE" || true)
   fi

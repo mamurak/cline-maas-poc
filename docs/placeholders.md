@@ -92,6 +92,9 @@ hack/check-placeholders.sh local/03-gateway local/04-models
 hack/check-placeholders.sh manifests/09-guardrails/topic-moderation/h200/config/config.yaml
 ```
 
+The Dev Spaces template variables `<username>` and `<userid>` (for example
+`template: <username>-devspaces` in the CheCluster) are valid values and are not reported.
+
 Exit code 0: nothing found. 1: placeholders found. 2: usage error or a directory that does not
 build. To accept a value on purpose (for example a host that really is in `example.com`), set
 `PLACEHOLDER_IGNORE` to an extended regular expression:

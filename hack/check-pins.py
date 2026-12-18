@@ -5,7 +5,8 @@ Compares, per operator package:
   - startingCSV and channel of the Subscriptions in manifests/00-operators/*/operator.yaml and
     manifests/06-usage-logging/logging-operator/subscription.yaml,
   - minVersion, maxVersion and channel in mirror/imageset-config.yaml,
-  - the PACKAGES pins in scripts/prereq-check.sh.
+  - the PACKAGES pins (mirrored catalog) and the OPERATORS pins (installed CSVs) in
+    scripts/prereq-check.sh.
 
 A Subscription whose startingCSV is not in the mirrored catalog never installs, so every
 Subscription must have a mirror entry with minVersion == maxVersion == its CSV version.
@@ -58,15 +59,21 @@ def mirror():
     return pkgs
 
 
-def prereq():
+def prereq_list(name):
     with open(os.path.join(ROOT, "scripts/prereq-check.sh")) as fh:
         text = fh.read()
-    block = re.search(r"^PACKAGES=\((.*?)^\)", text, re.S | re.M).group(1)
-    pkgs = {}
-    for line in re.findall(r'"([^"]+)"', block):
-        name, channel, version = line.split("|")[:3]
-        pkgs[name] = (channel, version)
-    return pkgs
+    block = re.search(rf"^{name}=\((.*?)^\)", text, re.S | re.M).group(1)
+    return [line.split("|") for line in re.findall(r'"([^"]+)"', block)]
+
+
+def prereq():
+    """PACKAGES: package|channel|version|catalog|need -> {package: (channel, version)}."""
+    return {f[0]: (f[1], f[2]) for f in prereq_list("PACKAGES")}
+
+
+def prereq_operators():
+    """OPERATORS: label|CSV name prefix|version|need|note -> [(label, prefix, version)]."""
+    return [(f[0], f[1], f[2]) for f in prereq_list("OPERATORS")]
 
 
 def main():
@@ -96,9 +103,25 @@ def main():
         match = [e for e in mir.get(name, []) if e[0] == channel]
         if not match or match[0][1] != version or match[0][2] != version:
             problems.append(f"{name}: prereq-check.sh pins {channel} {version}, mirror has {match or 'no entry'}")
+    # OPERATORS pins the installed CSV versions. Map each CSV prefix to the Subscription whose
+    # startingCSV has that prefix, or for OLM dependencies without a Subscription to the PACKAGES
+    # entry of the same name (authorino-operator., devworkspace-operator., ...).
+    ops = prereq_operators()
+    for label, prefix, version in ops:
+        sub = [s for s in subs.values() if (s["csv"] or "").startswith(prefix)]
+        if sub:
+            want, source = csv_version(sub[0]["csv"]), sub[0]["file"]
+        elif prefix.rstrip(".") in pre:
+            want, source = pre[prefix.rstrip(".")][1], "PACKAGES in prereq-check.sh"
+        else:
+            problems.append(f"OPERATORS {label} ({prefix}): no Subscription or PACKAGES entry to compare with")
+            continue
+        if version != want:
+            problems.append(f"OPERATORS {label} ({prefix}): prereq-check.sh pins {version or 'nothing'}, {source} has {want}")
     for p in problems:
         print("MISMATCH", p)
-    print(f"{len(subs)} Subscriptions, {len(pre)} prereq pins checked, {len(problems)} mismatches")
+    print(f"{len(subs)} Subscriptions, {len(pre)} PACKAGES pins, {len(ops)} OPERATORS pins checked, "
+          f"{len(problems)} mismatches")
     return 1 if problems else 0
 
 

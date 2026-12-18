@@ -91,7 +91,7 @@ OPERATORS=(
   "OpenTelemetry|opentelemetry-operator.|0.158.0-202611240509|required|"
   "Loki|loki-operator.|6.6.3|required|"
   "Dev Spaces|devspacesoperator.|3.31.5|optional|client workspaces"
-  "DevWorkspace|devworkspace-operator.||optional|dependency of Dev Spaces"
+  "DevWorkspace|devworkspace-operator.|1.1.1|optional|dependency of Dev Spaces"
   "OpenShift Logging|cluster-logging.|6.6.3|optional|stage 06 audit forwarding"
   "Tempo|tempo-operator.|0.22.0-6|optional|tracing"
   "MetalLB|metallb-operator.|4.22.0-202612090832|optional|stage 03 metallb/ variant"
