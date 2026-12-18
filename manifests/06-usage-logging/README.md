@@ -10,6 +10,7 @@ changes.
 | `audit-forwarding/` | ClusterLogForwarder `maas-audit`: maas-api events and API audit events into the LokiStack `usage` | drafted, **to test** |
 | `audit-forwarding-siem/` | Optional overlay: the same forwarder with an extra syslog output to a SIEM | example, **to test** |
 | `logging-console/` | UIPlugin `logging`: the console view Observe > Logs for the LokiStack `usage` (needs the Cluster Observability Operator) | tested on dev cluster |
+| `quota-showcase/` | **Temporary, unauthenticated** Route to the live Limitador counters (remaining token budget per user and subscription) for a demonstration | Route validated with a server dry run; **to test** |
 
 The runbook and test procedure for auditability are in
 [docs/acceptance/09-auditability.md](../../docs/acceptance/09-auditability.md). The evidence export
@@ -174,3 +175,49 @@ In the table, `\|` stands for `|`. Notes:
   the end of the table, **More data available, Click to load** loads the next ones. **Export as
   CSV** saves the records loaded so far. The console is for looking things up; for evidence that
   covers a whole period, use the evidence script.
+
+## Temporary showcase: live quota counters without authentication
+
+`quota-showcase/` exposes Limitador's counters through a Route **without authentication**, for a
+demonstration only. Limitador keeps one counter per user, subscription, model and window
+(the token limits of the MaaSSubscriptions), with the remaining budget and the seconds until the
+window resets.
+
+Risks and limits:
+
+- Anyone who can reach the router sees the user IDs and their quota use. Use test users, set the
+  `ip_whitelist` annotation to the presenter's addresses, and delete the Route afterwards.
+- The Route only matches paths under `/counters`. Limitador's endpoints that change counters
+  (`POST /check`, `/report`, `/check_and_report`) are outside that path and not forwarded.
+- The counters are a snapshot and live in memory: a Limitador restart resets them. A user appears
+  only after the first request in the current window. The usage records in the LokiStack remain
+  the source for an audit.
+- For lasting use, put an authenticating proxy in front instead (for example `kube-rbac-proxy`
+  that allows only `GET` for a group of auditors).
+
+```bash
+oc apply -k manifests/06-usage-logging/quota-showcase     # after setting or removing ip_whitelist
+H=https://$(oc get route limitador-counters-showcase -n kuadrant-system -o jsonpath='{.spec.host}')
+# one table per Limitador namespace (one per model route); the "/" in the name must be sent as %2F
+oc get cm limitador-limits-config-limitador -n kuadrant-system -o jsonpath='{.data.*}' \
+  | grep -o 'namespace: .*' | awk '{print $2}' | sort -u | while read -r ns; do
+  echo "== $ns"
+  curl -s "$H/counters/${ns//\//%2F}" | python3 manifests/06-usage-logging/quota-showcase/show-counters.py
+done
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$H/report"   # expected: 503, not forwarded
+oc delete -k manifests/06-usage-logging/quota-showcase    # when the showcase is over
+```
+
+Example output (development cluster, through a port-forward):
+
+```
+SUBSCRIPTION   USER         MODEL                  WINDOW       USED       LIMIT  USED% RESET_IN_S
+team-b         <user>       gemma-4-31b-l40s       24h          1228     5000000   0.0%      13408
+```
+
+HTTP 404 with an empty body comes from Limitador: the namespace is missing (`/counters`,
+`/counters/`) or its `/` was sent unencoded. An unknown but well-formed namespace returns 200 with
+`[]`. The router does not decode `%2F` (openshift/router, `release-4.22`, haproxy-config.template:
+paths are rewritten only with the rewrite-target annotation).
+
+**To test** through the Route: `POST /report` must not be forwarded.

@@ -1,0 +1,35 @@
+# TEMPORARY SHOWCASE ONLY. Delete it afterwards:
+#   oc delete -k manifests/06-usage-logging/quota-showcase
+#
+# Exposes the live Limitador counters (remaining token budget per user, subscription, model and
+# window) WITHOUT AUTHENTICATION. Anyone who can reach the router sees the user IDs and their
+# quota use. Use test users only and restrict the source addresses (annotation below).
+#
+# Why this is read-only: the Route matches only paths that start with /counters. Limitador serves
+# GET /counters/{namespace} there; its endpoints that change counters (POST /check, /report,
+# /check_and_report) and /limits, /metrics, /status are not under that path, so the router does
+# not forward them (Kuadrant/limitador, limitador-server/src/http_api/server.rs).
+#
+# Usage: GET https://<host>/counters/<model-namespace>%2F<route-name>
+#   <model-namespace>/<route-name> is the Limitador namespace of a model, for example
+#   maas-models/gemma-4-31b-l40s-kserve-route; list them with
+#   oc get cm limitador-limits-config-limitador -n kuadrant-system -o yaml | grep namespace:
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: limitador-counters-showcase
+  namespace: kuadrant-system
+  annotations:
+    # Optional: only these source addresses may connect (space-separated IPs or CIDRs).
+    # Replace or remove. RFC 5737 example value.
+    haproxy.router.openshift.io/ip_whitelist: 192.0.2.0/24
+spec:
+  path: /counters
+  to:
+    kind: Service
+    name: limitador-limitador
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
