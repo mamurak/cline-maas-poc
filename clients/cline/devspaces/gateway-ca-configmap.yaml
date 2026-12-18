@@ -1,0 +1,31 @@
+# Template: trust a private CA of the MaaS gateway (and of MCP servers) in all Dev Spaces
+# workspaces. Replace the placeholders, then apply as a cluster administrator:
+#   oc apply -f clients/cline/devspaces/gateway-ca-configmap.yaml
+#
+# The Dev Spaces operator merges every ConfigMap in its namespace with the two labels below
+# into ca-certs-merged; the DevWorkspace operator mounts that bundle into each workspace as
+# /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem, and the che-code launcher passes it to
+# Node.js (and so to Cline) through NODE_EXTRA_CA_CERTS. Users restart their workspaces after a
+# change. See clients/cline/README.md, "Trust a private gateway CA in Dev Spaces".
+#
+# Sources: eclipse-che/che-operator pkg/deploy/tls/certificates.go (syncCheCABundleCerts);
+# che-incubator/che-code launcher/src/node-extra-certificate.ts. Observed read-only on Dev
+# Spaces 3.31.5. Applying this template with a private CA: to test.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: maas-gateway-ca
+  # The namespace of the CheCluster: oc get checluster -A
+  # (openshift-devspaces in a default installation).
+  namespace: <devspaces-namespace>
+  labels:
+    app.kubernetes.io/component: ca-bundle
+    app.kubernetes.io/part-of: che.eclipse.org
+data:
+  # PEM of the CA that issued the gateway certificate: the root CA and, if the server does not
+  # send it, the intermediate CA. Certificates only, never a private key. Any key name works;
+  # all keys of all labelled ConfigMaps are concatenated.
+  maas-gateway-ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    <base64 certificate body>
+    -----END CERTIFICATE-----

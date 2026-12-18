@@ -1,0 +1,30 @@
+# Optional devfile snippet: CA environment variables for tools in the workspace that do not
+# read the system CA file. Merge the env entries into the tools container of your devfile.
+#
+# Not needed for Cline in the editor: che-code sets NODE_EXTRA_CA_CERTS itself from the bundle
+# that Dev Spaces mounts (see clients/cline/README.md). Setting NODE_EXTRA_CA_CERTS here makes
+# the che-code launcher skip its own step; the file below contains the same merged bundle.
+#
+# The path is where Dev Spaces 3.31 mounts the merged bundle (ca-certs-merged). With
+# disableWorkspaceCaBundleMount: true in the CheCluster, point the variables at the file in
+# /public-certs instead. To test.
+schemaVersion: 2.2.0
+metadata:
+  name: maas-cline-workspace
+components:
+  - name: tools
+    container:
+      # Universal Developer Image of Dev Spaces 3.31.5 (from the operator's relatedImages).
+      # Use the image of your workspace; it must be mirrored.
+      image: registry.redhat.io/devspaces/udi-rhel9@sha256:8e5097ec1feb967b1ef5b3d222b61226c50dc76da3b65f2a00c5321c33598a8a
+      memoryLimit: 6Gi
+      mountSources: true
+      env:
+        # Node.js tools started outside the editor (for example the Cline CLI over oc exec).
+        - name: NODE_EXTRA_CA_CERTS
+          value: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+        # Python requests and httpx use their own bundle unless told otherwise.
+        - name: REQUESTS_CA_BUNDLE
+          value: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+        - name: SSL_CERT_FILE
+          value: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
