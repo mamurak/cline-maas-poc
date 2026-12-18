@@ -1,0 +1,46 @@
+# LokiStack "usage": the store for MaaS usage logs (and, with ../../audit-forwarding, maas-api key
+# events and API audit events). The name and namespace are fixed: the MaaS usage-logs collector
+# writes to https://usage-gateway-http.<MaaS monitoring namespace>.svc:8080 (models-as-a-service,
+# branch rhoai-3.5, deployment/components/observability/usage-logs/otel-collector.yaml).
+# Create it BEFORE spec.usageLogging is set to true in the MaaS Config.
+apiVersion: loki.grafana.com/v1
+kind: LokiStack
+metadata:
+  name: usage
+  namespace: redhat-ods-monitoring
+spec:
+  # Smallest size; enough for usage records of a few hundred users (development cluster: ready
+  # after about 4 minutes). Not a sizing recommendation for production volumes.
+  size: 1x.pico
+  managementState: Managed
+  storage:
+    schemas:
+      - version: v13
+        effectiveDate: "2024-10-01"
+    secret:
+      # S3 credentials, see s3-secret-template.yaml.
+      name: loki-usage-s3
+      type: s3
+      credentialMode: static
+  # Placeholder: your block storage class for the ingester, index and compactor volumes.
+  storageClassName: block-storage
+  tenants:
+    # Tenants application, infrastructure and audit with OpenShift authentication: reading
+    # needs the cluster-logging-*-view roles, writing the cluster-logging-write-* roles.
+    mode: openshift-logging
+  limits:
+    global:
+      otlp:
+        # Indexed labels for the MaaS usage records, so that queries by subscription, model or
+        # response type do not scan every record.
+        streamLabels:
+          resourceAttributes:
+            - name: service.name
+            - name: subscription
+            - name: model
+            - name: response_type
+            - name: kubernetes_namespace_name
+      # Retention: without a value the records stay as long as the bucket keeps them. Set the
+      # days your audit and data protection policies require (to test), for example
+      # retention:
+      #   days: 90

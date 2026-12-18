@@ -1,142 +1,205 @@
 # Stage 06: usage logging and audit forwarding
 
 Per-user usage records for showback, and a durable audit trail for API keys and administrative
-changes.
+changes: the LokiStack `usage`, MaaS usage logging into it, forwarding of maas-api events and API
+audit events, and a console view for single records.
+
+Status: `lokistack/` and the usage logging step drafted from the development cluster
+configuration, server dry run on the development cluster. `logging-console/` tested on the
+development cluster. `audit-forwarding/` drafted, to test (an equivalent runs on the development
+cluster, see `NOTES.md`). `audit-forwarding-siem/` example, to test. `quota-showcase/` server dry
+run, to test.
+
+The runbook and test procedure for auditability are in
+[docs/acceptance/auditability.md](../../docs/acceptance/auditability.md). The evidence export is
+[scripts/audit-evidence.py](../../scripts/audit-evidence.py).
+
+## Directories
 
 | Directory | Content | Status |
 | --- | --- | --- |
-| (planned) | LokiStack `usage`, S3 Secret template, MaaS `usageLogging` | planned; see the [dev cluster reference](../../reference/dev-cluster/monitoring/usage-logging.yaml) |
-| `logging-operator/` | Red Hat OpenShift Logging operator 6.6 (Namespace, OperatorGroup, Subscription) | drafted, **to test** |
+| `lokistack/base/` | LokiStack `usage` (1x.pico, tenant mode `openshift-logging`, OTLP stream labels) in `redhat-ods-monitoring`; S3 Secret template `loki-usage-s3` | dry run |
+| `lokistack/custom-ca/` | `base/` plus trust for an S3 endpoint with an internal CA; CA ConfigMap template | dry run |
+| `usage-logging/` | Merge patch for the MaaS `Config default`: `spec.usageLogging: true` | dry run |
+| `logging-operator/` | Red Hat OpenShift Logging operator 6.6 (Namespace, OperatorGroup, Subscription); catalog source from `00-operators/catalog-source` | drafted, **to test** |
 | `audit-forwarding/` | ClusterLogForwarder `maas-audit`: maas-api events and API audit events into the LokiStack `usage` | drafted, **to test** |
 | `audit-forwarding-siem/` | Optional overlay: the same forwarder with an extra syslog output to a SIEM | example, **to test** |
-| `logging-console/` | UIPlugin `logging`: the console view Observe > Logs for the LokiStack `usage` (needs the Cluster Observability Operator) | tested on dev cluster |
-| `quota-showcase/` | **Temporary, unauthenticated** Route to the live Limitador counters (remaining token budget per user and subscription) for a demonstration | Route validated with a server dry run; **to test** |
-
-The runbook and test procedure for auditability are in
-[docs/acceptance/09-auditability.md](../../docs/acceptance/09-auditability.md). The evidence export
-is [scripts/audit-evidence.py](../../scripts/audit-evidence.py).
-
-## Why audit forwarding is needed
-
-Verified on a development cluster (OpenShift 4.22, OpenShift AI 3.5.2) and against
-`red-hat-data-services/models-as-a-service`, branch `rhoai-3.5` (commit `a3e21ea1`):
-
-- **The key store keeps the state of a key, not its history.** Table `api_keys` has `created_at`,
-  `expires_at`, `last_used_at` and `status`. Revoking sets `status = 'revoked'`; there is no
-  revocation time and no revoking user (`maas-api/internal/api_keys/store_postgres.go`).
-- **maas-api logs every key event.** `Created API key` (key ID, key prefix, groups) and
-  `Revoked API key` (key ID). User names are replaced by an HMAC with a random key per process
-  (`maas-api/internal/logger/redaction.go`): the same user has a different hash in another pod or
-  after a restart. The key ID links an event to the owner in the key store.
-- **Pod logs are short-lived.** On the development cluster the maas-api log reached back about two
-  days; events of older keys were gone. `oc logs deploy/maas-api` also reads only one pod.
-- **The API server audit log rotates within hours.** On the development cluster the current files
-  covered about eight hours. The default audit profile (`Default`) records who changed which object
-  and when, without the request body.
-
-The forwarder copies both sources into the LokiStack `usage`, next to the MaaS usage logs, so that
-one store holds the evidence for usage and auditability:
-
-| Pipeline | Input | LokiStack tenant |
-| --- | --- | --- |
-| `maas-api-events` | container `maas-api` in `redhat-ai-gateway-infra` (health probes dropped) | `application` |
-| `maas-admin-changes` | Kubernetes and OpenShift API audit events, filtered to writes on MaaS, model, OpenShift AI, identity, RBAC and logging objects; Secrets as metadata only | `audit` |
-
-The audit filter rules are in [clusterlogforwarder.yaml](audit-forwarding/clusterlogforwarder.yaml).
-RBAC changes made by service accounts (operator reconciles) are dropped; changes by people and
-by GitOps service accounts to the other objects are kept.
+| `logging-console/` | UIPlugin `logging`: the console view Observe > Logs for the LokiStack `usage` (needs the Cluster Observability Operator) | tested on the development cluster |
+| `quota-showcase/` | **Temporary, unauthenticated** Route to the live Limitador counters for a demonstration | server dry run; **to test** |
 
 ## Prerequisites
 
-- The LokiStack `usage` in `redhat-ods-monitoring` (OpenShift AI usage logging).
-- The `cluster-logging` operator package in the mirror. It is not part of the MaaS prerequisites;
-  add it to the ImageSetConfiguration (channel `stable-6.6`, matching the Loki operator).
+- Stage 00: Loki Operator (`stable-6.6`), OpenTelemetry and Cluster Observability Operator
+  `Succeeded`.
+- Stage 01: DSCInitialization with monitoring (the namespace `redhat-ods-monitoring` exists).
+- Stage 03 complete: MaaS `Config default` exists (`ModelsAsAServiceReady=True`).
+- An S3 bucket for the LokiStack, its endpoint and credentials, and a block storage class.
+- For audit forwarding: the `cluster-logging` operator package in the mirror. It is not part of
+  the MaaS prerequisites; add it to the ImageSetConfiguration (channel `stable-6.6`, matching the
+  Loki operator).
+- Decisions with your data protection officer: usage logging records the user ID per request;
+  `captureUser` (stage 03 telemetry) adds the user ID to metrics.
 - Retention: by default the LokiStack keeps logs as long as the object storage keeps them. Set
   `spec.limits.global.retention.days` (and per tenant, if audit records must be kept longer than
-  usage records) to the retention your audit policy requires. **To test.**
-- Optional: an API server audit profile that records request bodies (see below).
+  usage records) to the retention your policies require. **To test.**
+- Optional: an API server audit profile that records request bodies (see `NOTES.md`).
 
-## Hosted control planes
+## Placeholders
 
-With hosted control planes, the API servers and their audit logs run on the **management cluster**,
-in the hosted control plane namespace. The `api-audit` input on the hosted cluster then collects
-nothing; the maas-api pipeline works unchanged. Verified against `openshift/hypershift`, main
-(commit `903ad17a`), `control-plane-operator/controllers/hostedcontrolplane/v2/assets/`:
-
-- The `kube-apiserver`, `openshift-apiserver` and `oauth-openshift` pods each have a sidecar
-  container `audit-logs` that writes the audit log to stdout. MaaS custom resources are served by
-  `kube-apiserver`; OpenShift groups and users by `openshift-apiserver`.
-- The management cluster administrators can forward these containers with a ClusterLogForwarder
-  on the management cluster (an `application` input with `namespace: <hosted-control-plane-namespace>`
-  and the container `audit-logs`), or configure `spec.auditWebhook` on the `HostedCluster` to send
-  audit events to a webhook. Until then, the evidence script reads the sidecars directly
-  (`--audit-from hcp`); history is limited to the pod logs.
-- The audit profile of a hosted cluster is set in the `HostedCluster` on the management cluster,
-  `spec.configuration.apiServer.audit.profile`, not in the hosted cluster's `APIServer` resource.
-
-What a hosted control plane environment needs for a complete audit trail:
-
-| Item | Where | Who |
+| Placeholder | File | Meaning |
 | --- | --- | --- |
-| `cluster-logging` operator package (stable-6.6) in the mirror and installed | hosted cluster | platform owners |
-| ClusterLogForwarder `maas-audit` (this stage) | hosted cluster | platform owners |
-| Forwarding of the `audit-logs` containers of `kube-apiserver` and `openshift-apiserver`, or an audit webhook | management cluster | management cluster administrators |
-| Read access to those audit records for the auditors | management cluster or the target store | management cluster administrators |
-| Decision on the audit profile (`Default` or `WriteRequestBodies`) | `HostedCluster` | platform owners with the management cluster administrators |
+| `<bucket-name>` | `lokistack/base/s3-secret-template.yaml` | S3 bucket for the LokiStack |
+| `<s3-endpoint>` | `lokistack/base/s3-secret-template.yaml` | S3 endpoint host (and port), used as `https://<s3-endpoint>` |
+| `<access-key-id>`, `<secret-access-key>` | `lokistack/base/s3-secret-template.yaml` | S3 credentials |
+| `block-storage` | `lokistack/base/lokistack.yaml` | Block storage class for the LokiStack volumes |
+| `<PEM CA chain of the S3 endpoint>` | `lokistack/custom-ca/s3-ca-configmap-template.yaml` | CA chain of an S3 endpoint with an internal CA |
+| `tls://siem.corp.example.com:6514` | `audit-forwarding-siem/kustomization.yaml` | SIEM syslog receiver |
+| `<PEM CA chain of the SIEM receiver>` | `audit-forwarding-siem/siem-ca-configmap.template.yaml` | CA chain of the SIEM receiver |
+| `192.0.2.0/24` | `quota-showcase/route.yaml` | Source addresses allowed to reach the showcase Route |
 
-## Audit profile
+## Apply
 
-| Profile | Records | Use |
-| --- | --- | --- |
-| `Default` | metadata of every request: user, verb, object, time, response code | who changed what and when |
-| `WriteRequestBodies` | additionally the request body of create, update and patch | also what was changed; more volume |
+Manual:
 
-OpenShift logs sensitive resources such as Secrets, Routes and OAuth clients at metadata level
-only, whatever the profile. With `Default`, the content
-of a change is reconstructed from Git (GitOps) or from the configuration snapshot of the evidence
-script.
+1. S3 Secret (and for an internal CA the CA ConfigMap) from the templates:
 
-## Apply and check
+   ```bash
+   oc create secret generic loki-usage-s3 -n redhat-ods-monitoring \
+     --from-literal=bucketnames=<bucket-name> --from-literal=endpoint=https://<s3-endpoint> \
+     --from-literal=access_key_id=<access-key-id> --from-literal=access_key_secret=<secret-access-key>
+   oc create configmap loki-usage-s3-ca -n redhat-ods-monitoring --from-file=ca.crt=<s3-ca-chain.pem>   # custom-ca only
+   ```
+
+2. LokiStack, and wait until it is ready (about 4 minutes on the development cluster):
+
+   ```bash
+   oc apply -k manifests/06-usage-logging/lokistack/base        # or lokistack/custom-ca
+   oc wait lokistack usage -n redhat-ods-monitoring --for=condition=Ready --timeout=15m
+   ```
+
+3. MaaS usage logging (manual patch on the operator-created `Config default`), only after
+   step 2:
+
+   ```bash
+   oc patch config.maas.opendatahub.io default --type merge \
+     --patch-file manifests/06-usage-logging/usage-logging/usage-logging-patch.yaml
+   ```
+
+4. Optional, audit forwarding: logging operator, InstallPlan approval, forwarder.
+
+   ```bash
+   oc kustomize manifests/06-usage-logging/logging-operator      # review
+   oc apply -k manifests/06-usage-logging/logging-operator
+   oc get installplan -n openshift-logging                       # approve the plan for cluster-logging.v6.6.3
+   oc patch installplan <name> -n openshift-logging --type merge -p '{"spec":{"approved":true}}'
+   oc get csv -n openshift-logging
+   oc apply -k manifests/06-usage-logging/audit-forwarding       # or audit-forwarding-siem
+   ```
+
+   For the SIEM overlay, replace the URL and create the CA ConfigMap first
+   (`siem-ca-configmap.template.yaml`).
+
+5. Optional, console view (Cluster Observability Operator from stage 00):
+
+   ```bash
+   oc apply -k manifests/06-usage-logging/logging-console
+   ```
+
+6. Optional, temporary quota showcase. Anyone who can reach the router sees user IDs and their
+   quota use: use test users, set the `ip_whitelist` annotation to the presenter's addresses (or
+   remove it), and delete the Route afterwards. Details and limits: `NOTES.md`.
+
+   ```bash
+   oc apply -k manifests/06-usage-logging/quota-showcase
+   oc delete -k manifests/06-usage-logging/quota-showcase    # when the showcase is over
+   ```
+
+GitOps (Argo CD):
+
+- Application `06-lokistack`: path `lokistack/base` (or `custom-ca`). The S3 Secret and CA
+  ConfigMap stay manual or come from your secret management.
+- Step 3 stays a manual patch on an operator-created object.
+- Application `06-audit`: paths `logging-operator/`, then (after the InstallPlan approval)
+  `audit-forwarding/` and `logging-console/`; use `SkipDryRunOnMissingResource=true` for the
+  forwarder and UIPlugin CRDs.
+- `quota-showcase/` is temporary: apply it by hand, not through GitOps.
+
+## Verify
 
 ```bash
-oc kustomize manifests/06-usage-logging/logging-operator      # review
-oc apply -k manifests/06-usage-logging/logging-operator
-oc get installplan -n openshift-logging                       # approve the install plan (Manual)
-oc get csv -n openshift-logging
-
-oc apply -k manifests/06-usage-logging/audit-forwarding       # or audit-forwarding-siem
-oc get clusterlogforwarder maas-audit -n openshift-logging \
-  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
-oc get pods -n openshift-logging                              # collector DaemonSet maas-audit
+oc get lokistack usage -n redhat-ods-monitoring -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}{"\n"}{end}'
+oc get pods -n redhat-ods-monitoring | grep usage-
+oc get config.maas.opendatahub.io default -o jsonpath='{.spec.usageLogging}{"\n"}'
+oc get envoyfilter maas-model-access-logs -n openshift-ingress
+oc get opentelemetrycollector usage-logs -n redhat-ods-monitoring
 ```
 
-Expected (**to test**): the forwarder reports `Ready=True`; collector pods run on every node.
-After an API key is created, the event appears in the LokiStack within a minute:
+Expected: LokiStack `Ready=True`; the `usage-*` pods (distributor, ingester, querier,
+query-frontend, gateway, compactor, index-gateway) run; `usageLogging` is `true`; the
+EnvoyFilter and the collector exist. After a model request, one record appears in the
+`application` tenant, with `user_id`, `groups`, `subscription`, `model`, `response_code` and the
+token counts:
 
 ```bash
 LOKI=https://$(oc get route usage -n redhat-ods-monitoring -o jsonpath='{.spec.host}')
+curl -sG -H "Authorization: Bearer $(oc whoami -t)" \
+  "$LOKI/api/logs/v1/application/loki/api/v1/query_range" \
+  --data-urlencode 'query={service_name="models-as-a-service"}' \
+  --data-urlencode "start=$(date -d '-1 hour' +%s)000000000"
+```
+
+Audit forwarding (**to test** with this manifest):
+
+```bash
+oc get clusterlogforwarder maas-audit -n openshift-logging \
+  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
+oc get pods -n openshift-logging                              # collector DaemonSet maas-audit
 curl -sG -H "Authorization: Bearer $(oc whoami -t)" \
   "$LOKI/api/logs/v1/application/loki/api/v1/query_range" \
   --data-urlencode 'query={kubernetes_container_name="maas-api"} |= "API key"' \
   --data-urlencode "start=$(date -d '-1 hour' +%s)000000000"
 ```
 
-## Read the records in the web console
+Expected: the forwarder reports `Ready=True`; collector pods run on every node. After an API key
+is created, the event appears in the LokiStack within a minute.
 
-`logging-console/` adds the logging view of the Cluster Observability Operator to the web console
-and points it at the LokiStack `usage`. Install the operator first (package
-`cluster-observability-operator`; on air-gapped clusters it must be in the mirror), then:
+Console view:
 
 ```bash
-oc apply -k manifests/06-usage-logging/logging-console
 oc get uiplugin logging -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
 # expected: Reconciled=True, Available=True, Degraded=False; reload the console afterwards
 ```
 
-The view is **Observe > Logs** in the Administrator perspective. It queries the LokiStack with the
-token of the logged-in user: cluster administrators see every tenant, other users need the
-ClusterRoles `cluster-logging-application-view` or `cluster-logging-audit-view`, which the operator
-creates. The records contain user names: grant these roles only to auditors.
+Quota showcase:
+
+```bash
+H=https://$(oc get route limitador-counters-showcase -n kuadrant-system -o jsonpath='{.spec.host}')
+# one table per Limitador namespace (one per model route); the "/" in the name must be sent as %2F
+oc get cm limitador-limits-config-limitador -n kuadrant-system -o jsonpath='{.data.*}' \
+  | grep -o 'namespace: .*' | awk '{print $2}' | sort -u | while read -r ns; do
+  echo "== $ns"
+  curl -s "$H/counters/${ns//\//%2F}" | python3 manifests/06-usage-logging/quota-showcase/show-counters.py
+done
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$H/report"   # expected: 503, not forwarded
+```
+
+Example output (development cluster, through a port-forward):
+
+```
+SUBSCRIPTION   USER         MODEL                  WINDOW       USED       LIMIT  USED% RESET_IN_S
+team-b         <user>       gemma-4-31b-l40s       24h          1228     5000000   0.0%      13408
+```
+
+**To test** through the Route: `POST /report` must not be forwarded.
+
+### Read the records in the web console
+
+`logging-console/` adds the logging view of the Cluster Observability Operator to the web console
+and points it at the LokiStack `usage`. The view is **Observe > Logs** in the Administrator
+perspective. It queries the LokiStack with the token of the logged-in user: cluster
+administrators see every tenant, other users need the ClusterRoles
+`cluster-logging-application-view` or `cluster-logging-audit-view`, which the operator creates.
+The records contain user names: grant these roles only to auditors.
 
 How to use the page:
 
@@ -168,7 +231,7 @@ In the table, `\|` stands for `|`. Notes:
 - API key events name the key ID (`keyId` or `id`), not the user: maas-api hashes user names. The
   key ID links an event to its owner in the key store (`key-trail.csv` of the evidence script does
   this join).
-- The `audit` tenant is empty on hosted control planes (see above). Groups and users are in
+- The `audit` tenant is empty on hosted control planes (see `NOTES.md`). Groups and users are in
   `user.openshift.io`, RBAC in `rbac.authorization.k8s.io`; extend the `objectRef_apiGroup`
   expression to see them.
 - The view loads 100 records at a time (`spec.logging.logsLimit` of the UIPlugin changes it); at
@@ -176,48 +239,18 @@ In the table, `\|` stands for `|`. Notes:
   CSV** saves the records loaded so far. The console is for looking things up; for evidence that
   covers a whole period, use the evidence script.
 
-## Temporary showcase: live quota counters without authentication
+## Troubleshooting
 
-`quota-showcase/` exposes Limitador's counters through a Route **without authentication**, for a
-demonstration only. Limitador keeps one counter per user, subscription, model and window
-(the token limits of the MaaSSubscriptions), with the remaining budget and the seconds until the
-window resets.
+| Symptom | Cause | Action |
+| --- | --- | --- |
+| LokiStack `Degraded`, "Invalid object storage secret contents" | Missing or misspelled keys, or `endpoint` with a path | Use exactly `bucketnames`, `endpoint`, `access_key_id`, `access_key_secret`; endpoint without path |
+| Ingester or compactor logs show `x509: certificate signed by unknown authority` | S3 endpoint with an internal CA | Use `lokistack/custom-ca` with the CA ConfigMap |
+| LokiStack pods `Pending` | Storage class missing or wrong | Set `storageClassName` to an existing block storage class |
+| No usage records after step 3 | LokiStack not `Ready` before `usageLogging: true`, or no requests since | Check the collector `usage-logs` logs in `redhat-ods-monitoring`; send a request |
+| `key_id` and `key_name` are `-` in usage records | Known with Connectivity Link 1.4.4 (see `NOTES.md`) | None; the key ID is in the maas-api events |
+| Subscription `cluster-logging` does not install, OperatorGroup error `TooManyOperatorGroups` | `openshift-logging` already had an OperatorGroup with another name | Keep one OperatorGroup: delete the extra one or skip `operatorgroup.yaml` |
+| Forwarder not `Ready`, authorization errors | ClusterRoleBindings for the collector missing | Apply `audit-forwarding/` again; the logging operator creates the ClusterRoles |
+| `audit` tenant empty | Hosted control planes: the API audit logs are on the management cluster | See "Hosted control planes" in `NOTES.md` |
+| Showcase returns HTTP 404 with an empty body | Namespace missing in the path or `/` not encoded as `%2F` | Use `/counters/<namespace>%2F<route>` |
 
-Risks and limits:
-
-- Anyone who can reach the router sees the user IDs and their quota use. Use test users, set the
-  `ip_whitelist` annotation to the presenter's addresses, and delete the Route afterwards.
-- The Route only matches paths under `/counters`. Limitador's endpoints that change counters
-  (`POST /check`, `/report`, `/check_and_report`) are outside that path and not forwarded.
-- The counters are a snapshot and live in memory: a Limitador restart resets them. A user appears
-  only after the first request in the current window. The usage records in the LokiStack remain
-  the source for an audit.
-- For lasting use, put an authenticating proxy in front instead (for example `kube-rbac-proxy`
-  that allows only `GET` for a group of auditors).
-
-```bash
-oc apply -k manifests/06-usage-logging/quota-showcase     # after setting or removing ip_whitelist
-H=https://$(oc get route limitador-counters-showcase -n kuadrant-system -o jsonpath='{.spec.host}')
-# one table per Limitador namespace (one per model route); the "/" in the name must be sent as %2F
-oc get cm limitador-limits-config-limitador -n kuadrant-system -o jsonpath='{.data.*}' \
-  | grep -o 'namespace: .*' | awk '{print $2}' | sort -u | while read -r ns; do
-  echo "== $ns"
-  curl -s "$H/counters/${ns//\//%2F}" | python3 manifests/06-usage-logging/quota-showcase/show-counters.py
-done
-curl -s -o /dev/null -w '%{http_code}\n' -X POST "$H/report"   # expected: 503, not forwarded
-oc delete -k manifests/06-usage-logging/quota-showcase    # when the showcase is over
-```
-
-Example output (development cluster, through a port-forward):
-
-```
-SUBSCRIPTION   USER         MODEL                  WINDOW       USED       LIMIT  USED% RESET_IN_S
-team-b         <user>       gemma-4-31b-l40s       24h          1228     5000000   0.0%      13408
-```
-
-HTTP 404 with an empty body comes from Limitador: the namespace is missing (`/counters`,
-`/counters/`) or its `/` was sent unencoded. An unknown but well-formed namespace returns 200 with
-`[]`. The router does not decode `%2F` (openshift/router, `release-4.22`, haproxy-config.template:
-paths are rewritten only with the rewrite-target annotation).
-
-**To test** through the Route: `POST /report` must not be forwarded.
+Design notes, audit background and observations: [`NOTES.md`](NOTES.md).

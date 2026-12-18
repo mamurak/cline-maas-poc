@@ -1,0 +1,10 @@
+# Template only, not part of kustomization.yaml. CA chain of the S3 endpoint (PEM):
+#   oc create configmap loki-usage-s3-ca -n redhat-ods-monitoring --from-file=ca.crt=<s3-ca-chain.pem>
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-usage-s3-ca
+  namespace: redhat-ods-monitoring
+data:
+  ca.crt: |
+    <PEM CA chain of the S3 endpoint>
